@@ -1,0 +1,40 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; connect-src 'self' https://input.dwgql.local blob:; img-src 'self' https://input.dwgql.local blob: data:; font-src 'self' https://input.dwgql.local blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>DWGQL</title>
+<style>
+*{box-sizing:border-box}html,body,#view,#cover{margin:0;width:100%;height:100%;overflow:hidden;background:#131b23;color:#95aabd;font:14px 'Segoe UI',sans-serif}
+#cover{position:fixed;inset:0;display:grid;place-items:center;z-index:2147483646}#cover img{max-width:87vw;max-height:82vh;min-width:min(55vw,490px);object-fit:contain}
+#cover[hidden],#busy{display:none}
+#layers,#picker,#navigation{position:fixed;z-index:100000;color:#ebf2fa;font:13px "Segoe UI",sans-serif}
+#navigation{inset:0;touch-action:none}
+#selection{position:absolute;pointer-events:none;border:1px solid #8ed4ff;background:#1b86ed42}
+#layers{top:12px;right:12px;bottom:12px;width:min(300px,calc(100vw - 24px));background:#252f3dfc;border:1px solid #536073;box-shadow:0 8px 34px #0008;border-radius:5px}
+#layers:not([hidden]){display:flex;flex-direction:column}
+#layers header,#list>div{display:flex;align-items:center}
+#layers header{padding:7px 10px 7px 14px;background:#334052;border-bottom:1px solid #516179;font-size:14px}
+#layerCount{color:#adbed6;margin:0 auto 0 10px;font-size:12px}
+#layers button,#filter{color:inherit;font:inherit;background:none;border:0;padding:6px 9px;cursor:pointer}
+#filter{margin:12px;background:#192330;border:1px solid #52647b;cursor:text}
+#filter::placeholder{color:#aabbcd}
+#list{padding:0 6px;flex:1;overflow:auto;scrollbar-color:#52647b #252f3d}
+#list button:first-child{display:flex;align-items:center;gap:10px;flex:1;min-width:0;text-align:left}
+#list button:first-child:before{content:'';width:8px;height:8px;flex:none;border:1px solid #fdcd66;border-radius:50%;background:#fdcd66;box-shadow:0 0 6px #fdcd6644}
+#list button[aria-pressed=false]:before{background:none;border-color:#adbed6;box-shadow:none}
+#list button[aria-pressed=false]{opacity:.55}
+#list button:last-child,#layers #closePanel{font:19px/1 "Segoe UI Symbol",sans-serif;color:#abc6df}
+#list i{height:12px;width:12px;flex:none;background:#fff;border:1px solid #acbcc755}
+#list span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#layers button:hover{background:#455972}
+#layers #restore{color:#89cffb;padding:11px;border-top:1px solid #49596d}
+#picker{inset:0;cursor:crosshair;touch-action:none;outline:none}
+#picker svg{width:100%;height:100%;stroke:#ffcd55;stroke-width:2;fill:#213047;filter:drop-shadow(0 1px 2px #111)}
+#picker section{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);max-width:95%;width:max-content;background:#202935f7;border:1px solid #647488;padding:9px 18px;border-radius:4px;text-align:center}
+#distance{font:14px Consolas,monospace;color:#ffdb89}
+#prompt{display:block;margin-top:3px;font-size:12px;color:#c0cee1}
+</style></head><body><div id="view"></div><div id="busy"></div><div id="cover"><span>Preparing drawing…</span></div>
+<div id="navigation" hidden><div id="selection" hidden></div></div>
+<aside id="layers" hidden><header><strong>Layers</strong><span id="layerCount"></span><button id="closePanel" aria-label="Close layers">×</button></header>
+<input id="filter" type="search" autocomplete="off" placeholder="Find a layer" aria-label="Filter layers">
+<div id="list"></div><button id="restore">Restore original visibility</button></aside>
+<div id="picker" hidden tabindex="-1"><svg><path id="ruler"/><circle id="point0" r="4"/><circle id="point1" r="4"/></svg><section><div id="distance"></div><span id="prompt"></span></section></div>
+<script type="module" src="viewer.js"></script></body></html>

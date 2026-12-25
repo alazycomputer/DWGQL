@@ -1,0 +1,138 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Run in Windows PowerShell -STA with the path to a trusted local drawing.
+param(
+    [Parameter(Mandatory=$true)][string]$Drawing,
+    [string]$Package
+)
+$ErrorActionPreference='Stop'
+if(!$Package){$Package=Join-Path $PSScriptRoot '..\dist\QuickLook.Plugin.DWGQL_v0.4.0.qlplugin'}
+Add-Type -AssemblyName PresentationFramework,PresentationCore,WindowsBase,System.Web.Extensions,System.IO.Compression.FileSystem
+$out=[IO.Directory]::CreateDirectory((Join-Path $PSScriptRoot 'out')).FullName
+$qa=Join-Path $out ('workspace-'+[guid]::NewGuid().ToString('N'))
+[IO.Compression.ZipFile]::ExtractToDirectory((Resolve-Path -LiteralPath $Package).Path,$qa)
+$env:WEBVIEW2_USER_DATA_FOLDER=Join-Path $qa 'profile'
+[void][Reflection.Assembly]::LoadFrom((Resolve-Path (Join-Path $PSScriptRoot '..\lib\QuickLook.Common.dll')).Path)
+foreach($dll in @('Microsoft.Web.WebView2.Core.dll','Microsoft.Web.WebView2.Wpf.dll','QuickLook.Plugin.DWGQL.dll')) {
+    $asm=[Reflection.Assembly]::LoadFrom((Join-Path $qa $dll))
+}
+$type=$asm.GetType('QuickLook.Plugin.DWGQL.DwgPreview',$true)
+function Get-PreviewField([string]$name) {
+    $type.GetField($name,[Reflection.BindingFlags]'NonPublic,Instance').GetValue($preview)
+}
+function Invoke-PreviewPump {
+    $frame=New-Object Windows.Threading.DispatcherFrame
+    $tick=New-Object Windows.Threading.DispatcherTimer
+    $tick.Interval=[TimeSpan]::FromMilliseconds(45)
+    $tick.Add_Tick({$tick.Stop();$frame.Continue=$false})
+    $tick.Start()
+    [Windows.Threading.Dispatcher]::PushFrame($frame)
+}
+function Wait-Preview([scriptblock]$test,[string]$label,[int]$timeout=10) {
+    $until=[DateTime]::UtcNow.AddSeconds($timeout)
+    do {
+        Invoke-PreviewPump
+        if(& $test){return}
+    }while([DateTime]::UtcNow -lt $until)
+    throw "$label timed out. $((Get-PreviewField status).Text)"
+}
+function Wait-PreviewTask($task) {
+    Wait-Preview {$task.IsCompleted} 'WebView operation'
+    $task.GetAwaiter().GetResult()
+}
+function Invoke-PreviewJs([string]$script) {
+    (Wait-PreviewTask $web.CoreWebView2.ExecuteScriptAsync($script)) | ConvertFrom-Json
+}
+function Invoke-PreviewClick([string]$name) {
+    $button=Get-PreviewField $name
+    if(!$button.IsEnabled -or !$button.IsVisible){throw "$name is inaccessible"}
+    [void]$window.Dispatcher.BeginInvoke([Action]{
+        $button.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
+    })
+    Invoke-PreviewPump
+}
+function Save-PreviewCapture([string]$name) {
+    $stream=[IO.File]::Create((Join-Path $out "$name-check.png"))
+    try {
+        [void](Wait-PreviewTask $web.CoreWebView2.CapturePreviewAsync([Microsoft.Web.WebView2.Core.CoreWebView2CapturePreviewImageFormat]::Png,$stream))
+    }finally{$stream.Dispose()}
+}
+$path=(Resolve-Path -LiteralPath $Drawing).Path
+$preview=[Activator]::CreateInstance($type,@($path.PSObject.BaseObject))
+$window=New-Object Windows.Window
+$window.Width=1150;$window.Height=790;$window.Left=-5000;$window.Top=0
+$window.ShowInTaskbar=$false;$window.ShowActivated=$false;$window.Content=$preview
+try {
+    $window.Show()
+    Wait-Preview {(Get-PreviewField ready)} 'Initial render' 70
+    $web=Get-PreviewField web
+    1..5 | ForEach-Object {Invoke-PreviewPump}
+    $bitmap=[Windows.Media.Imaging.RenderTargetBitmap]::new([int]$preview.ActualWidth,[int]$preview.ActualHeight,96,96,[Windows.Media.PixelFormats]::Pbgra32)
+    $bitmap.Render($preview)
+    $stream=[IO.File]::Create((Join-Path $out 'ribbon-check.png'))
+    try {
+        $encoder=New-Object Windows.Media.Imaging.PngBitmapEncoder
+        $encoder.Frames.Add([Windows.Media.Imaging.BitmapFrame]::Create($bitmap))
+        $encoder.Save($stream)
+    }finally{$stream.Dispose()}
+    Invoke-PreviewClick layers
+    Wait-Preview {(Get-PreviewField layers).Tag} 'Layer panel'
+    $count=Invoke-PreviewJs 'document.querySelectorAll("#list button[aria-pressed]").length'
+    if($count -lt 1){throw 'No layers'}
+    Save-PreviewCapture layers
+    $check=Invoke-PreviewJs @'
+(()=>{
+ const state=()=>Array.from(document.querySelectorAll('#list button[aria-pressed]'),b=>b.getAttribute('aria-pressed'));
+ const before=state(),index=before.indexOf('true');
+ if(index<0)return false;
+ document.querySelectorAll('#list button[aria-pressed]')[index].click();
+ const hidden=state()[index]==='false';
+ document.getElementById('restore').click();
+ return hidden && JSON.stringify(before)===JSON.stringify(state());
+})()
+'@
+    if(!$check){throw 'Hide or restore failed'}
+    Write-Output "PASS layer panel, $count layers, visibility toggle and restore"
+    Invoke-PreviewClick measure
+    Wait-Preview {(Get-PreviewField measure).Tag} 'Distance mode'
+    [void](Invoke-PreviewJs '(()=>{for(const x of [260,510])document.getElementById("picker").dispatchEvent(new PointerEvent("pointerdown",{clientX:x,clientY:230,button:0}));return true})()')
+    Wait-Preview {(Invoke-PreviewJs 'document.getElementById("distance").textContent') -match '[1-9][0-9.]* du'} 'Distance readout'
+    $distance=Invoke-PreviewJs 'document.getElementById("distance").textContent'
+    Write-Output "PASS $distance"
+    Save-PreviewCapture distance
+    Invoke-PreviewClick measure
+    $before=[bool](Get-PreviewField weight).Tag
+    Invoke-PreviewClick weight
+    Wait-Preview {([bool](Get-PreviewField weight).Tag) -ne $before} 'Lineweight change'
+    Invoke-PreviewClick weight
+    Wait-Preview {([bool](Get-PreviewField weight).Tag) -eq $before} 'Lineweight restore'
+    Write-Output 'PASS lineweight toggle and restore'
+    1..6 | ForEach-Object {Invoke-PreviewPump}
+    Save-PreviewCapture beforePan
+    foreach($name in 'pan','windowZoom'){
+        Invoke-PreviewClick $name
+        Wait-Preview {(Get-PreviewField $name).Tag} $name
+        $gesture=Invoke-PreviewJs @'
+(()=>{
+ const n=document.getElementById('navigation');
+ const send=(type,x,y)=>n.dispatchEvent(new PointerEvent(type,{clientX:x,clientY:y,button:0,bubbles:true}));
+ send('pointerdown',300,175);
+ send('pointermove',550,370);
+ send('pointerup',550,370);
+ return n.style.cursor;
+})()
+'@
+        if($name -eq 'pan'){Invoke-PreviewClick pan}
+        Wait-Preview {!((Get-PreviewField $name).Tag)} "Exit $name"
+        1..8 | ForEach-Object {Invoke-PreviewPump}
+        Save-PreviewCapture $name
+        Write-Output "PASS $name $gesture"
+    }
+    Invoke-PreviewClick focus
+    Wait-Preview {!(Get-PreviewField ribbon).IsVisible} 'Clean screen'
+    Invoke-PreviewClick focus
+    Wait-Preview {(Get-PreviewField ribbon).IsVisible} 'Restore ribbon'
+    Write-Output 'PASS clean screen and restore'
+}finally{
+    $preview.Dispose()
+    $window.Close()
+}

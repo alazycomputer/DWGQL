@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Preview DWG files in Windows File Explorer with DWGQL, an independent, open-source QuickLook plugin.">
+<title>DWGQL · DWG previews for QuickLook</title>
+<link rel="icon" href="dwgql.svg" type="image/svg+xml">
+<link rel="stylesheet" href="site.css">
+<script src="demo.js" defer></script>
+</head>
+<body id="top">
+<header><nav class="wrap">
+<a href="#top" class="brand"><img width="42" height="42" src="dwgql.svg" alt="">DWGQL</a>
+<a href="#demo">Preview</a><a href="#install">Install</a>
+<a href="https://github.com/alazycomputer/DWGQL" class="source">GitHub <span aria-hidden="true">↗</span></a>
+</nav></header>
+<main>
+<div class="grid">
+<section class="hero wrap">
+<div class="lead">
+<div class="eyebrow"><i></i> QuickLook for Windows</div>
+<h1>DWG files <br>at a <em>glance.</em></h1>
+<p>Select a drawing in File Explorer and press <kbd>Space</kbd> to look inside. Check layers, switch layouts and measure distances without opening your CAD editor.</p>
+<div class="actions">
+<a class="download" href="https://github.com/alazycomputer/DWGQL/releases/download/v0.4.0/QuickLook.Plugin.DWGQL_v0.4.0.qlplugin"><svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v13m-5-5 5 5 5-5M3 15v6h18v-6"/></svg>Download DWGQL</a><a href="#install">Installation guide ↓</a>
+</div>
+<small>v0.4.0 &nbsp; / &nbsp; .qlplugin &nbsp; / &nbsp; Open source</small>
+</div>
+<div id="demo">
+<div class="window" role="region" aria-label="Interactive drawing example">
+<div class="title"><img src="dwgql.svg" alt="" width="24" height="24"><b>DWGQL</b><span>Garden House.dwg</span><small>Read only</small></div>
+<div class="toolbar">
+<button id="fit" title="Reset view"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/><path class="accent" d="M8 8h8v8H8z"/></svg>Zoom Fit</button>
+<button id="layers" aria-expanded="false" aria-controls="panel"><svg viewBox="0 0 24 24"><path d="m2 12 10 5 10-5M2 17l10 5 10-5"/><path class="accent" d="m2 7 10-5 10 5-10 5z"/></svg>Layers</button>
+<button id="measure" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M2 16 16 2M8 22 22 8M5 19 19 5"/><path stroke="#ffd382" d="M5 13v6h6m8-8V5h-6"/></svg>Distance</button>
+<div class="palette"><div id="swatches" role="group" aria-label="Canvas color"></div><span id="tone">Deep</span></div>
+</div>
+<div class="viewport">
+<svg id="plan" viewBox="0 0 780 480" aria-label="Vector plan of a garden house" role="img"></svg>
+<div class="zoom"><button aria-label="Zoom in" id="plus">+</button><button aria-label="Zoom out" id="minus">−</button></div>
+<div id="panel" hidden><div><b>Layers</b><button id="close" aria-label="Close layer list">×</button></div><div id="checks"></div><button id="reset">Restore visibility</button></div>
+<output id="hint" hidden></output>
+</div>
+<div class="tabs" role="group" aria-label="Layouts"><button aria-pressed="true"><span>Model</span></button><button aria-pressed="false"><span>A1 Plan</span></button><button aria-pressed="false"><span>A2 Detail</span></button><small id="scale">100%</small></div>
+</div>
+<div class="caption"><span><i></i> Interactive SVG sample</span><span>Drag to pan · Select two points with Distance</span></div>
+</div>
+</section>
+</div>
+<section class="wrap overview" aria-label="Preview features">
+<article><h2><span>01</span> Local rendering</h2><p>See the saved thumbnail while MLightCAD and LibreDWG read the drawing on your PC.</p></article>
+<article><h2><span>02</span> Drawing inspection</h2><p>Find a layer, hide clutter or check an approximate distance in drawing units. Your DWG stays unchanged.</p></article>
+<article><h2><span>03</span> Side by side</h2><p>Already have the supported CADImport plugin? Compare its snapshot with the interactive drawing on the same layout.</p></article>
+</section>
+<section class="setup" id="install"><div class="wrap">
+<div><div class="eyebrow"><i></i> Setup</div><h2>Install DWGQL</h2>
+<p>Requires <a href="https://github.com/QL-Win/QuickLook/releases">QuickLook for Windows</a>, .NET Framework 4.8 and <a href="https://developer.microsoft.com/microsoft-edge/webview2/">Microsoft Edge WebView2 Runtime</a>.</p>
+<a class="download" href="https://github.com/alazycomputer/DWGQL/releases/download/v0.4.0/QuickLook.Plugin.DWGQL_v0.4.0.qlplugin">Download v0.4.0 ↓</a></div>
+<ol>
+<li>Start QuickLook. Select the downloaded <code>.qlplugin</code> file in File Explorer.</li>
+<li>Press <kbd>Space</kbd>, select <b>Install</b>, then restart QuickLook.</li>
+<li>Select a <code>.dwg</code> file and press <kbd>Space</kbd> again. Use the wheel to zoom and the middle mouse button to pan.</li>
+</ol></div></section>
+<div class="wrap notes"><h2>Before you preview</h2><p>Drawings over 16 MiB require manual loading. Above 64 MiB only the saved preview is attempted. MLightCAD skips external references. CADImport can open linked files, so use it only with trusted drawings. Check dimensions and plotting against the original in your CAD editor.</p></div>
+</main>
+<footer class="wrap"><a class="brand" href="#top"><img width="32" height="32" src="dwgql.svg" alt="">DWGQL</a><p>Independent QuickLook plugin. Unaffiliated with Autodesk.</p><a href="https://github.com/alazycomputer/DWGQL/issues">Report an issue ↗</a></footer>
+</body></html>
+

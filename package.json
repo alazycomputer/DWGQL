@@ -1,0 +1,19 @@
+{
+  "private": true,
+  "name": "dwgql",
+  "version": "0.4.0",
+  "license": "GPL-3.0-or-later",
+  "scripts": {
+    "build:web": "node build-web.cjs"
+  },
+  "dependencies": {
+    "@mlightcad/cad-simple-viewer": "1.9.0",
+    "@mlightcad/data-model": "1.16.31",
+    "@mlightcad/libredwg-converter": "3.16.31",
+    "three": "0.186.1",
+    "@mlightcad/geometry-engine": "3.17.3"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}
