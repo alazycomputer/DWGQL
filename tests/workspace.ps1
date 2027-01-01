@@ -6,7 +6,7 @@ param(
     [switch]$CheckGitHub
 )
 $ErrorActionPreference='Stop'
-if(!$Package){$Package=Join-Path $PSScriptRoot '..\dist\QuickLook.Plugin.DWGQL_v0.7.2.qlplugin'}
+if(!$Package){$Package=Join-Path $PSScriptRoot '..\dist\QuickLook.Plugin.DWGQL_v0.7.3.qlplugin'}
 Add-Type -AssemblyName PresentationFramework,PresentationCore,WindowsBase,System.Web.Extensions,System.IO.Compression.FileSystem
 $out=[IO.Directory]::CreateDirectory((Join-Path $PSScriptRoot 'out')).FullName
 $qa=Join-Path $out ('workspace-'+[guid]::NewGuid().ToString('N'))
@@ -75,7 +75,14 @@ try {
     Wait-Preview {$lookup.IsCompleted} 'Release lookup' 12
     if($CheckGitHub){
         if(!$lookup.Result){throw "No stable release metadata from GitHub. $((Get-PreviewField releaseButton).ToolTip)"}
-        Write-Output "PASS GitHub metadata v$($lookup.Result)"
+        if(![object]::ReferenceEquals($lookup,$latest.Invoke($null,@()))){throw 'Automatic checks did not share a cached result'}
+        Invoke-PreviewClick versionButton
+        Wait-Preview {(Get-PreviewField versionButton).IsEnabled} 'Manual refresh' 20
+        $fresh=$latest.Invoke($null,@())
+        if([object]::ReferenceEquals($lookup,$fresh) -or !$fresh.IsCompleted -or !$fresh.Result){throw 'Manual check did not refresh the shared result'}
+        $expected=if($fresh.Result -lt [version]$asm.GetName().Version.ToString(3)){'Local build is newer'}elseif($fresh.Result -eq [version]$asm.GetName().Version.ToString(3)){'Up to date'}else{''}
+        if((Get-PreviewField checkResult).Text -ne $expected){throw 'Wrong manual check feedback'}
+        Write-Output "PASS GitHub metadata v$($lookup.Result), version click fetched v$($fresh.Result), next preview reuses the new result"
     }
     Invoke-PreviewPump
     $show=$type.GetMethod('ShowRelease',[Reflection.BindingFlags]'Instance,NonPublic')
@@ -93,7 +100,14 @@ try {
         [void]$show.Invoke($preview,@($candidate))
         Invoke-PreviewPump
         $want=if($candidate -gt [version]$installed){'Plugin update available'}else{'GitHub'}
+        if($candidate -lt [version]$installed -and $btn.ToolTip.Contains($tag)){throw 'Stale version displayed'}
         if($label.Text -ne $want -or !$btn.IsVisible -or !$label.IsVisible){throw "Incorrect button for $tag"}
+    }
+    $display=$type.GetMethod('DisplayRelease',[Reflection.BindingFlags]'Instance,NonPublic')
+    foreach($case in @(@($null,'Check failed'),@([version]'0.1.0','Local build is newer'),@([version]$installed,'Up to date'),@($candidate,''))){
+        [void]$display.Invoke($preview,@($case[0],$true))
+        Invoke-PreviewPump
+        if((Get-PreviewField checkResult).Text -ne $case[1] -or !(Get-PreviewField versionButton).IsEnabled){throw "Manual result incorrect for $($case[1])"}
     }
     [void]$show.Invoke($preview,@($null))
     if($label.Text -ne 'GitHub' -or $btn.ToolTip -match 'No newer'){throw 'Offline state incorrect'}

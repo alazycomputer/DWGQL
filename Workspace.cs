@@ -68,13 +68,26 @@ namespace QuickLook.Plugin.DWGQL
             p.Children.Add(new Border{Height=19,Background=ColorBrush("#303945"),Child=title});
             return new Border{Child=p,BorderThickness=new Thickness(0,0,1,0),BorderBrush=ColorBrush("#202936")};
         }
-        private Button releaseButton;
+        private Button versionButton,releaseButton;
+        private int releaseLookup;
+        private readonly TextBlock checkResult=Label("",11.5,"#D7E3F0");
         private readonly TextBlock installedVersion=Label("v"+ReleaseCheck.Installed,11.5,"#97DBFF");
         private readonly TextBlock releaseText=Label("GitHub",12,"#D7E3F0");
         private bool hasUpdate;
 
         private void AddReleaseButton(DockPanel title)
         {
+            versionButton=Tool("","Check for updates",(s,e)=>CheckForRelease(true));
+            versionButton.Height=23;
+            versionButton.MinWidth=0;
+            versionButton.Padding=new Thickness(6,0,6,0);
+            versionButton.Margin=new Thickness(5,0,0,0);
+            installedVersion.Margin=new Thickness(0,0,4,0);
+            checkResult.Margin=new Thickness(5,0,0,0);
+            versionButton.Content=Row(installedVersion,Symbol("refresh",15),checkResult);
+            AutomationProperties.SetName(versionButton,"Check for updates · DWGQL v"+ReleaseCheck.Installed);
+            ToolTipService.SetShowOnDisabled(versionButton,true);
+            title.Children.Add(versionButton);
             releaseButton=Tool("","View releases on GitHub",(s,e)=>{
                 try{
                     System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
@@ -84,10 +97,9 @@ namespace QuickLook.Plugin.DWGQL
             releaseButton.Height=23;
             releaseButton.MinWidth=0;
             releaseButton.Padding=new Thickness(6,0,6,0);
-            releaseButton.Margin=new Thickness(5,0,0,0);
+            releaseButton.Margin=new Thickness(1,0,0,0);
             releaseButton.MouseLeave+=(s,e)=>ColorReleaseButton();
-            releaseButton.Content=Row(installedVersion,releaseText,Symbol("release",15));
-            installedVersion.Margin=new Thickness(0,0,6,0);
+            releaseButton.Content=Row(releaseText,Symbol("release",15));
             releaseText.Margin=new Thickness(0,0,4,0);
             releaseText.FontWeight=FontWeights.SemiBold;
             title.Children.Add(releaseButton);
@@ -101,28 +113,47 @@ namespace QuickLook.Plugin.DWGQL
         {
             // Leave the engine selector and the four ribbon tabs accessible.
             var available=ActualWidth-(ActualWidth<635?215:300)-(ActualWidth>=512?290:65);
-            releaseText.Visibility=available>=(hasUpdate?245:150)?Visibility.Visible:Visibility.Collapsed;
-            installedVersion.Visibility=available>=87?Visibility.Visible:Visibility.Collapsed;
+            bool feedback=checkResult.Text.Length>0 && available>=(hasUpdate?380:225);
+            checkResult.Visibility=feedback?Visibility.Visible:Visibility.Collapsed;
+            releaseText.Visibility=available>=(hasUpdate?265:feedback?300:155)?Visibility.Visible:Visibility.Collapsed;
+            installedVersion.Visibility=available>=110?Visibility.Visible:Visibility.Collapsed;
+            versionButton.Visibility=available>=66?Visibility.Visible:Visibility.Collapsed;
             releaseButton.Visibility=available>=35?Visibility.Visible:Visibility.Collapsed;
         }
-        private void ShowRelease(Version latest)
+        private void ShowRelease(Version latest) => DisplayRelease(latest,false);
+
+        private void DisplayRelease(Version latest,bool manual)
         {
             hasUpdate=latest!=null && latest>ReleaseCheck.Installed;
             releaseText.Text=hasUpdate?"Plugin update available":"GitHub";
             installedVersion.Foreground=ColorBrush(hasUpdate?"#BCFFE0":"#97DBFF");
             string message=hasUpdate?"Plugin update available · v"+latest:
-                latest==null?ReleaseCheck.Status:"No newer stable release (GitHub v"+latest+")";
+                latest==null?ReleaseCheck.Status:
+                latest<ReleaseCheck.Installed?"Local build is newer":"Up to date";
+            checkResult.Text=manual && !hasUpdate?(latest==null?"Check failed":message):"";
+            checkResult.Foreground=ColorBrush(latest==null?"#FFCD61":"#D7E3F0");
+            versionButton.ToolTip="Check for updates · DWGQL v"+ReleaseCheck.Installed+" · "+message;
+            AutomationProperties.SetHelpText(versionButton,message);
             string tip="DWGQL v"+ReleaseCheck.Installed+" · "+message+" · Open GitHub";
             releaseButton.ToolTip=tip;
             AutomationProperties.SetName(releaseButton,tip);
             ColorReleaseButton();
             SizeReleaseButton();
         }
-        private async void CheckForRelease()
+        private async void CheckForRelease(bool manual=false)
         {
-            releaseButton.ToolTip="Checking GitHub for updates";
-            var latest=await ReleaseCheck.Latest();
-            if(!disposed)ShowRelease(latest);
+            int id=++releaseLookup;
+            if(manual){
+                versionButton.IsEnabled=false;
+                checkResult.Text="Checking…";
+                checkResult.Foreground=ColorBrush("#97DBFF");
+                SizeReleaseButton();
+            }
+            versionButton.ToolTip="Checking GitHub for updates";
+            var latest=await (manual?ReleaseCheck.Refresh():ReleaseCheck.Latest());
+            if(disposed || id!=releaseLookup)return;
+            versionButton.IsEnabled=true;
+            DisplayRelease(latest,manual);
         }
         private void BuildHeader(DockPanel modes)
         {

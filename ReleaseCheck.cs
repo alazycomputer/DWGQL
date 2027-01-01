@@ -18,6 +18,8 @@ namespace QuickLook.Plugin.DWGQL
         private static readonly object Gate=new object();
         private static Task<Version> pending;
         private static DateTime retry;
+        private static bool manualPending;
+        private static int generation;
         internal static string Status { get; private set; } = "View the latest release";
         internal static readonly Version Installed=Version.Parse(typeof(ReleaseCheck).Assembly.GetName().Version.ToString(3));
 
@@ -41,21 +43,35 @@ namespace QuickLook.Plugin.DWGQL
                 Status="Automatic checks disabled";
                 return Task.FromResult<Version>(null);
             }
+            return Check(false);
+        }
+
+        internal static Task<Version> Refresh() => Check(true);
+
+        private static Task<Version> Check(bool manual)
+        {
             lock(Gate){
-                if(pending==null || (pending.IsCompleted && DateTime.UtcNow>=retry))
-                    pending=Task.Run(Fetch);
+                // A click supersedes an automatic request, even one still in flight.
+                // Concurrent clicks share the same fresh request.
+                if(pending!=null && (pending.IsCompleted
+                    ? !manual && DateTime.UtcNow<retry
+                    : !manual || manualPending))return pending;
+                manualPending=manual;
+                int requestId=++generation;
+                pending=Task.Run(()=>Fetch(requestId));
                 return pending;
             }
         }
 
-        private static Version Fetch()
+        private static Version Fetch(int requestId)
         {
             Version latest=null;
+            string status="Update check unavailable";
             object request=null;
             try{
                 // Keep TLS settings scoped to this WinHTTP request. QuickLook and
                 // other plugins share the process-wide .NET networking settings.
-                Status="Checking for updates";
+                // Give every actual fetch a fresh URL, including retries after publication.
                 var type=Type.GetTypeFromProgID("WinHttp.WinHttpRequest.5.1",true);
                 request=Activator.CreateInstance(type);
                 object Call(string name,params object[] args) =>
@@ -66,24 +82,31 @@ namespace QuickLook.Plugin.DWGQL
                     type.InvokeMember(name,BindingFlags.GetProperty,null,request,null);
 
                 Call("SetTimeouts",2500,3000,3000,5000);
-                Call("Open","GET",Endpoint,false);
+                Call("Open","GET",Endpoint+"?check="+DateTime.UtcNow.Ticks,false);
                 Call("SetAutoLogonPolicy",2); // Never send Windows credentials.
                 Option(6,false);             // EnableRedirects
                 Option(9,0x800);             // SecureProtocols: TLS 1.2
                 Call("SetRequestHeader","User-Agent","DWGQL-UpdateCheck");
+                Call("SetRequestHeader","Cache-Control","no-cache");
                 Call("Send");
                 var code=Convert.ToInt32(Read("Status"));
                 if(code==200){
                     var json=Read("ResponseText") as string;
                     if(json!=null&&json.Length<=256*1024)latest=Parse(json);
-                    if(latest==null)Status="Unrecognized release metadata";
-                }else Status="Update check unavailable (HTTP "+code+")";
+                    if(latest==null)status="Unrecognized release metadata";
+                }else status="Update check unavailable (HTTP "+code+")";
             }catch(Exception ex){
-                Status="Update check unavailable ("+ex.GetBaseException().HResult.ToString("X8")+")";
+                status="Update check unavailable ("+ex.GetBaseException().HResult.ToString("X8")+")";
             }finally{
                 if(request!=null && Marshal.IsComObject(request))Marshal.ReleaseComObject(request);
             }
-            lock(Gate)retry=DateTime.UtcNow.AddMinutes(latest==null?15:60);
+            lock(Gate){
+                if(requestId==generation){
+                    Status=latest==null?status:"View the latest release";
+                    // A build can be installed before its release goes live.
+                    retry=DateTime.UtcNow.AddMinutes(latest==null?5:latest<Installed?1:15);
+                }
+            }
             return latest;
         }
     }

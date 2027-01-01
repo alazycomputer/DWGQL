@@ -8,7 +8,7 @@ Preview a DWG in Windows File Explorer with **Space**. DWGQL adds a read-only dr
 
 ## Work from another computer
 
-[DWGQL v0.7.2](https://github.com/alazycomputer/DWGQL/releases/download/v0.7.2/DWGQL-source-v0.7.2.zip) includes the viewer, the WPF host, the CADImport adapter, the website and tests. [View the v0.7.2 screenshots](https://alazycomputer.github.io/DWGQL/#screenshots).
+[DWGQL v0.7.3](https://github.com/alazycomputer/DWGQL/releases/download/v0.7.3/DWGQL-source-v0.7.3.zip) includes the viewer, the WPF host, the CADImport adapter, the website and tests. [View the v0.7.3 screenshots](https://alazycomputer.github.io/DWGQL/#screenshots).
 
 Open `alazycomputer/DWGQL` in a GitHub-connected Codex environment, or clone it locally. [AGENTS.md](AGENTS.md) maps the source and verification steps. No previous PC, sibling repository, local drawing or AutoCAD installation is needed for development.
 
@@ -29,9 +29,9 @@ Use Node.js 24. If Codex has already checked out the repository, start at the np
 
 ## Version and updates
 
-The button beside **Drawing** shows the installed version. Select it to open the latest DWGQL release on GitHub. When a newer stable version is available, the button turns green and reads **Plugin update available**. In narrow previews, hover over the compact button for details. Download and install the new package using the steps above.
+Click the version number beside **Drawing** to check GitHub immediately. This bypasses cached results, including failed checks. The result reads **Up to date**, **Local build is newer** or **Check failed**. If a newer stable release is available, the adjacent **GitHub** button turns green and reads **Plugin update available**. Use that button to open the release page, then download and install the package using the steps above. In narrow previews, hover over the icons for details.
 
-On opening a preview, the Windows host checks the public GitHub releases API in the background. It shares the result between previews for one hour per QuickLook session, or 15 minutes after a failed check. The request carries no drawing data, filenames or paths. Offline previews work normally. Set the environment variable `DWGQL_DISABLE_UPDATE_CHECK=1` and restart QuickLook to disable automatic checks.
+On opening a preview, the Windows host checks the public GitHub releases API in the background. Previews share the result for 15 minutes, five minutes after a failure, or one minute if the installed build is ahead of GitHub. Each manual check refreshes that shared result. The request carries no drawing data, filenames or paths. Offline previews work normally. Set the environment variable `DWGQL_DISABLE_UPDATE_CHECK=1` and restart QuickLook to disable automatic checks. You can still check manually.
 
 ## Inspect a drawing
 
