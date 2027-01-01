@@ -124,7 +124,7 @@ namespace QuickLook.Plugin.DWGQL
             pan=RibbonTool("pan","Pan","Pan · P or middle-drag",(s,e)=>Command("pan"));
             layers=RibbonTool("layers","Layers","Layer properties · LA",(s,e)=>Command("layers"));
             isolate=Small("layers","Isolate","Pick a single layer to inspect · LAYISO",(s,e)=>Command("isolate"));
-            measure=RibbonTool("measure","Distance","Measure in drawing units · DI",(s,e)=>Command("measure"));
+            measure=RibbonTool("measure","Distance","Measure in drawing units · DI · F3 toggles object snap",(s,e)=>Command("measure"));
             weight=Small("weight","Lineweight","Display lineweights · LW",(s,e)=>Command("weight"));
             navSwitch=Small("pan","Navigation Bar","Show the navigation bar",(s,e)=>Command("navbar"));
             lineSwitch=Small("grid","Grid","Toggle drawing grid · F7",(s,e)=>Command("grid"));
@@ -155,6 +155,26 @@ namespace QuickLook.Plugin.DWGQL
                 tail.Visibility=ActualWidth<560||Comparing?Visibility.Collapsed:Visibility.Visible;
             };
             BuildPanels();
+        }
+        private void SelectProjectRoot()
+        {
+            if(!ready||disposed)return;
+            using(var picker=new System.Windows.Forms.FolderBrowserDialog{
+                Description="Select a local project folder containing this DWG and its references. The drawing will reload.",
+                SelectedPath=projectRoot??Path.GetDirectoryName(path),ShowNewFolderButton=false
+            }){
+                if(picker.ShowDialog()!=System.Windows.Forms.DialogResult.OK||disposed)return;
+                try{
+                    var root=picker.SelectedPath;
+                    if(root.Length<=3 || root[1]!=':' || new DriveInfo(root.Substring(0,3)).DriveType!=DriveType.Fixed)
+                        throw new ArgumentException("Choose a local project folder, not a drive.");
+                    new XrefSource(path,root);
+                    projectRoot=root;
+                    resumeLayout=ActiveLayout;
+                    Release();
+                    Start();
+                }catch(ArgumentException ex){Status(ex.Message,true);}
+            }
         }
         private void BuildPanels()
         {
@@ -197,6 +217,10 @@ namespace QuickLook.Plugin.DWGQL
             }
             if(sections.SelectedIndex==3||cadOnly){
                 ribbon.Children.Add(detail);
+                if(!cadOnly){
+                    var choose=Small("layers","Xref root","Choose a parent folder for relative DWG references and reload",(s,e)=>SelectProjectRoot());
+                    ribbon.Children.Add(Group("References",Stack(referenceLabel,choose)));
+                }
                 if(hasCad)ribbon.Children.Add(Group("Rendering engine",Symbol("compare",28),hint));
             }
             ribbon.Children.Add(canvas);

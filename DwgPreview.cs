@@ -54,7 +54,9 @@ namespace QuickLook.Plugin.DWGQL
         private Drawing drawing;
         private WebView2 web;
         private bool started,disposed,ready,saved,selecting,partial;
-        private string input,viewUrl,summary;
+        private string input,viewUrl,summary,projectRoot;
+        private XrefSource xrefSource;
+        private readonly TextBlock referenceLabel=Label("Xrefs",11,"#9BD8FF");
         private bool caution;
         private long memoryBase;
         private RenderBudget budget;
@@ -289,7 +291,9 @@ namespace QuickLook.Plugin.DWGQL
             if(disposed || drawing==null || web!=null || drawing.Length>Drawing.ManualLimit)return;
             var id=Guid.NewGuid().ToString("N");
             input="https://input.dwgql.local/"+id+"/";
-            viewUrl=Page+"?id="+id+"&bg="+CanvasRgb+(drawing.Thumbnail!=null?"&png=1":"");
+            xrefSource=new XrefSource(path,projectRoot);
+            referenceLabel.Text="Checking Xrefs";
+            viewUrl=Page+"?id="+id+"&bg="+CanvasRgb+"&folder="+Uri.EscapeDataString(xrefSource.Folder)+(drawing.Thumbnail!=null?"&png=1":"");
             partial=false;ready=false;saved=false;memoryBase=0;ticks=0;
             budget=RenderBudget.For(drawing);
             elapsed.Restart();timer.Start();
@@ -346,6 +350,8 @@ namespace QuickLook.Plugin.DWGQL
                     string part=Uri.UnescapeDataString(url.Substring(input.Length));
                     var fonts=LocalFonts.Shared.Value;
                     if(part=="input.dwg")stream=drawing.Open();
+                    else if(part.StartsWith("xref/",StringComparison.Ordinal))
+                        stream=xrefSource.Open(part.Substring(5));
                     else if(part=="preview.png"&&drawing.Thumbnail!=null){stream=new MemoryStream(drawing.Thumbnail,false);type="image/png";}
                     else if(part=="fonts/fonts.json"){stream=new MemoryStream(fonts.Manifest,false);type="application/json";}
                     else if(part.StartsWith("fonts/",StringComparison.Ordinal)&&fonts.Paths.TryGetValue(part.Substring(6),out var file))
@@ -404,12 +410,15 @@ namespace QuickLook.Plugin.DWGQL
                         if(Convert.ToBoolean(msg["empty"]))alerts.Add("No visible entities on this tab");
                         if(partial)alerts.Add("Incomplete geometry");
                         if(Convert.ToInt32(msg["adjustedLeaders"])>0)alerts.Add("Some leaders approximated");
-                        if(Convert.ToInt32(msg["xrefs"])>0)alerts.Add("External references not loaded");
+                        int refs=Convert.ToInt32(msg["xrefs"]), loadedRefs=Convert.ToInt32(msg["loadedRefs"]);
+                        referenceLabel.Text=refs==0?"No DWG Xrefs":loadedRefs+"/"+refs+" Xrefs loaded";
+                        if(refs>loadedRefs)alerts.Insert(0,referenceLabel.Text+" \u00b7 Drawing > Xref root");
                         caution=alerts.Count>0;
                         summary=caution?String.Join(" · ",alerts)+" · Check original":
                           "Interactive  ·  "+elapsed.Elapsed.TotalSeconds.ToString("0.00")+" s  ·  Wheel to zoom, middle-drag to pan";
                         if(type=="ready" && Convert.ToInt32(msg["hiddenMasks"])>0)
                             summary="Opened with white masks hidden  ·  Layers > Restore  ·  "+summary;
+                        if(refs>0 && refs==loadedRefs)summary=referenceLabel.Text+" \u00b7 "+summary;
                         Status(summary,caution);
                         UpdateControls();
                         if(type=="ready" && !viewUrl.Contains("&bg="+CanvasRgb))Command("background",CanvasRgb);

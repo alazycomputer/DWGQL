@@ -1,13 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import {AcGeBox2d} from '@mlightcad/geometry-engine';
 import {originallyVisibleMask} from './fills.js';
+import {measurePoint,centerTicks} from './snap.js';
+import snapCss from './snap.css';
 // The document lives in this WebView only. No serialization or file writes.
 export function inspection(manager,send){
  const db=manager.curDocument.database,v=manager.curView;
  const $=id=>document.getElementById(id);
  const panel=$('layers'),list=$('list'),search=$('filter'),picker=$('picker'),distance=$('distance');
  const items=new Map();
- let tool='',points=[],cursor=null,raf,drag=null,lastMove=0;
+ let tool='',points=[],pointer=null,raf,drag=null,lastMove=0;
+ let snapping=true,bypass=false;
  const nav=$('navigation'),box=$('selection');
  const rowTemplate=$('layerRow').content.firstElementChild;
  const filterButtons=panel.querySelectorAll('[data-filter]');
@@ -26,7 +29,8 @@ export function inspection(manager,send){
   if(panel.hidden)isolation=false;
   nav.hidden=tool!=='window'&&tool!=='pan';nav.style.cursor=tool==='pan'?'grab':'crosshair';
   box.hidden=true;drag=null;
-  points=[];cursor=null;cancelAnimationFrame(raf);raf=0;
+  points=[];pointer=null;bypass=false;cancelAnimationFrame(raf);raf=0;
+  v.osnapResolver.clearAcquiredCenters();
   if(!panel.hidden){load();search.focus()}
   if(!picker.hidden){picker.focus();paint()}
   notify();
@@ -139,13 +143,40 @@ export function inspection(manager,send){
  };
  const value=document.createElement('strong'),offsets=document.createElement('span');
  distance.replaceChildren(value,offsets);
- const world=e=>{const r=picker.getBoundingClientRect();return v.screenToWorld({x:e.clientX-r.left,y:e.clientY-r.top})};
- picker.onpointermove=e=>{if(points.length<2){cursor=world(e);schedulePaint()}};
+ const style=document.createElement('style');
+ style.textContent=snapCss;document.head.append(style);
+ const snapButton=document.createElement('button'),label=document.createElement('span');
+ snapButton.id='snapToggle';snapButton.title='Toggle Object Snap (F3). Hold Shift for a free point.';
+ snapButton.setAttribute('aria-keyshortcuts','F3');
+ $('prompt').before(snapButton);
+ label.id='snapLabel';label.hidden=true;picker.append(label);
+ const path=id=>{
+  const el=document.createElementNS('http://www.w3.org/2000/svg','path');
+  el.id=id;picker.querySelector('svg').append(el);return el;
+ };
+ const centers=path('snapCenters'),marker=path('snapMarker');
+ function toggleSnap(){
+  snapping=!snapping;
+  v.osnapResolver.clearAcquiredCenters();
+  picker.focus();schedulePaint();
+ }
+ snapButton.onclick=toggleSnap;
+ function track(e){
+  bypass=e.shiftKey;
+  pointer=e.target===snapButton?null:{x:e.clientX,y:e.clientY,touch:e.pointerType==='touch'};
+ }
+ picker.onpointermove=e=>{
+  if(points.length<2){track(e);schedulePaint()}
+ };
+ picker.onpointerleave=()=>{pointer=null;schedulePaint()};
  picker.onpointerdown=e=>{
-  if(e.button!==0)return;
-  e.preventDefault();cursor=world(e);
+  if(e.button!==0||e.target===snapButton||tool!=='measure')return;
+  e.preventDefault();track(e);
   if(points.length===2)points=[];
-  points.push(cursor);
+  // Resolve clicks synchronously, including clicks between animation frames.
+  points.push(measurePoint(v,pointer,points[0],snapping&&!bypass));
+  v.osnapResolver.clearAcquiredCenters();
+  pointer=null;
   schedulePaint();
  };
  // Update the HUD only on movement, viewport resize or display commands.
@@ -157,7 +188,9 @@ export function inspection(manager,send){
  v.events.viewChanged.addEventListener(schedulePaint);
  function paint(){
   if(tool!=='measure')return;
-  const start=points[0],end=points[1]||cursor;
+  const start=points[0],enabled=snapping&&!bypass;
+  const hover=pointer&&measurePoint(v,pointer,start,enabled);
+  const end=points[1]||hover;
   const a=start&&v.worldToScreen(start),b=end&&v.worldToScreen(end);
   $('ruler').setAttribute('d',a&&b?'M'+a.x+' '+a.y+'L'+b.x+' '+b.y:'');
   $('axis').setAttribute('d',a&&b?'M'+a.x+' '+a.y+'H'+b.x+'V'+b.y:'');
@@ -165,19 +198,46 @@ export function inspection(manager,send){
    const dot=$('point'+i);dot.setAttribute('visibility',pt?'visible':'hidden');
    if(pt){dot.setAttribute('cx',pt.x);dot.setAttribute('cy',pt.y)}
   });
+  const active=enabled&&(hover||points.at(-1)),target=b||a;
+  centers.setAttribute('d',enabled?centerTicks(v,active):'');
+  marker.setAttribute('d',active?.marker||'');
+  label.hidden=!active?.snap;
+  if(active?.snap){
+   marker.setAttribute('transform','translate('+target.x+' '+target.y+')');
+   label.textContent=active.snap;
+   label.style.left=Math.max(0,Math.min(target.x+15,v.width-90))+'px';
+   label.style.top=Math.max(0,Math.min(target.y<32?target.y+15:target.y-31,v.height-26))+'px';
+  }
   if(start&&end){
    const dx=end.x-start.x,dy=end.y-start.y;
    value.textContent='≈ '+Math.hypot(dx,dy).toFixed(3)+' du';
    offsets.textContent='ΔX '+dx.toFixed(2)+'   ΔY '+dy.toFixed(2);
   }else{
    value.textContent='Distance';
-   offsets.textContent='Pick first point';
+   offsets.textContent=start?'Pick second point':'Pick first point';
   }
-  $('prompt').textContent=(points.length===2?'Click to restart':start?'Pick second point':'Drawing units · No snapping')+'    ·    Esc to exit';
+  snapButton.setAttribute('aria-pressed',String(snapping));
+  snapButton.textContent='OSNAP '+(snapping?'On':'Off')+' · F3';
+  let hint=snapping?(bypass?'Free point':'Hold Shift for free point'):'Drawing units';
+  if(points.length===2)hint='Click to restart';
+  else if(start&&end)hint='Pick second point';
+  $('prompt').textContent=hint+' · Esc to exit';
  }
+ function setBypass(value){
+  if(tool!=='measure'||bypass===value)return;
+  bypass=value;schedulePaint();
+ }
+ addEventListener('keyup',e=>{if(e.key==='Shift')setBypass(false)},true);
+ addEventListener('blur',()=>setBypass(false));
  addEventListener('keydown',e=>{
   if(e.ctrlKey&&e.code==='Digit0'){e.preventDefault();e.stopImmediatePropagation();send('clean');return}
   if(!tool||e.target.closest?.('#draftUI'))return;
+  if(tool==='measure'&&e.key==='F3'){
+   e.preventDefault();e.stopImmediatePropagation();
+   if(!e.repeat)toggleSnap();
+   return;
+  }
+  if(e.key==='Shift')setBypass(true);
   if(e.key==='Escape'){e.stopImmediatePropagation();e.preventDefault();toggle('')}
   else if(panel.contains(e.target))e.stopImmediatePropagation();
  },true);

@@ -6,6 +6,7 @@ import {inspection} from './inspect.js';
 import {navigation} from './navigation.js';
 let inspect=()=>{},navigate=()=>{};
 import {AcDbDatabaseConverterManager,AcDbFileType,AcDbViewport} from '@mlightcad/data-model';
+import {resolveXrefs} from './xrefs.js';
 import {MemoryDwgConverter} from './memory.js';
 
 const args = new URLSearchParams(location.search);
@@ -13,7 +14,7 @@ const root = 'https://input.dwgql.local/'+args.get('id')+'/';
 const send = (type,fields={})=>window.chrome.webview.postMessage({type,...fields});
 const cover=document.getElementById('cover');
 const worker=location.origin+'/libredwg-parser-worker.js';
-let manager, ready=false, savedLayout, lastFailures=0, xrefs=0, revision=0;
+let manager, ready=false, savedLayout, lastFailures=0, xrefs=0, loadedRefs=0, revision=0;
 const framed=new Set();
 let fitting;
 let canvasRgb=args.get('bg');
@@ -37,7 +38,7 @@ function status(message){send('status',{message})}
 function info(){
  const db=manager.curDocument.database;
  const tabs=Array.from(db.objects.layout.newIterator(),l=>l.layoutName).filter(Boolean);
- return {xrefs,adjustedLeaders,empty:manager.curView.cadScene.activeLayout?.entityCount===0,layout:db.ctab,layouts:[...new Set(['Model',...tabs])],failures:manager.curView.entityGeometryFailureCount||0};
+ return {xrefs,loadedRefs,adjustedLeaders,empty:manager.curView.cadScene.activeLayout?.entityCount===0,layout:db.ctab,layouts:[...new Set(['Model',...tabs])],failures:manager.curView.entityGeometryFailureCount||0};
 }
 async function fit(smart){
  const v=manager.curView;
@@ -106,6 +107,12 @@ async function run(){
  file.catch(()=>{});
  AcDbDatabaseConverterManager.instance.register(AcDbFileType.DWG,new MemoryDwgConverter({
   convertByEntityType:false,useWorker:true,parserWorkerUrl:worker
+ },async (model,parseChild)=>{
+  if(!model.tables.BLOCK_RECORD.entries.some(b=>b.flags&12))return;
+  status('Loading local DWG references…');
+  const result=await resolveXrefs(model,root,parseChild,(args.get('folder')||'').split('/').filter(Boolean));
+  loadedRefs=result.loaded;
+  xrefs=loadedRefs+result.missing+result.skipped;
  }));
  manager=AcApDocManager.createInstance({container:document.getElementById('view'),autoResize:true,
   baseUrl:root,simpleUi:false,notificationCenter:false,builtinOpenFileDialog:false,disableExport:true,
@@ -120,9 +127,6 @@ async function run(){
    const db=e.doc.database;
    const table=db.tables.blockTable;
    const sheet=table.getAt('*Paper_Space');
-   for(const record of table.newIterator()){
-    if(record.isXref||record.isOverlayReference)xrefs++;
-   }
    const hasGeometry=(record,ignoreViewports=false)=>{
     if(!record)return false;
     for(const entity of record.newIterator()){
@@ -155,7 +159,16 @@ async function run(){
  status('Reading DWG…');
  let event;
  try{
-  const ok=await manager.openDocument('preview.dwg',await file,{mode:0,progressiveRendering:true,
+  const bytes=await file;
+  // In the pinned viewer a progressive paint redraws the entire growing scene.
+  // Keep first paint and camera input immediate, but redraw less often while
+  // opening large models. Each preview runs in its own WebView document.
+  const viewClass=manager.curView.constructor;
+  if(bytes.byteLength>16*1024*1024 && viewClass.PROGRESSIVE_OPEN_PAINT_INTERVAL_MS===2500){
+   viewClass.PROGRESSIVE_OPEN_PAINT_INTERVAL_MS=6500;
+   if(viewClass.PROGRESSIVE_OPEN_YIELD_BUDGET_MS===32)viewClass.PROGRESSIVE_OPEN_YIELD_BUDGET_MS=64;
+  }
+  const ok=await manager.openDocument('preview.dwg',bytes,{mode:0,progressiveRendering:true,
    openViewMode:'extents',textLoading:'blocking',convertInvisibleLayers:false,convertAllLayouts:false});
   if(!ok)throw Error('LibreDWG could not read this drawing.');
   event=await scene;

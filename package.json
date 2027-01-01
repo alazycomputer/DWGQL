@@ -1,17 +1,18 @@
 {
   "private": true,
   "name": "dwgql",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "license": "GPL-3.0-or-later",
   "scripts": {
     "build:web": "node build-web.cjs",
-    "test": "node --test tests/fills.test.js tests/viewport-worker.test.js",
+    "test": "node --test tests/fills.test.js tests/viewport-worker.test.js tests/snap.test.js tests/memory.test.js tests/xrefs.test.js",
     "check": "npm test && npm run build:web"
   },
   "dependencies": {
     "@mlightcad/cad-simple-viewer": "1.9.0",
     "@mlightcad/data-model": "1.16.31",
     "@mlightcad/libredwg-converter": "3.16.31",
+    "@mlightcad/libredwg-web": "0.9.16",
     "three": "0.186.1",
     "@mlightcad/geometry-engine": "3.17.3"
   },

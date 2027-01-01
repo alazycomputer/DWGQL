@@ -1,0 +1,8 @@
+#picker #snapMarker,#picker #snapCenters{stroke:#78fa82;stroke-width:2.25;stroke-linejoin:round}
+#picker #snapCenters{stroke-width:1.5}
+#snapLabel{position:absolute;padding:3px 7px;pointer-events:none;color:white;background:#1f3027;border:1px solid #7ddd90;font:12px "Segoe UI",sans-serif;box-shadow:0 1px 4px #0006}
+#snapToggle{pointer-events:auto;cursor:pointer;display:inline-block;border:1px solid #697789;color:#d9e2ee;background:#364252;font:600 12px "Segoe UI",sans-serif;padding:3px 7px;margin:5px 8px 0 0;border-radius:2px}
+#snapToggle[aria-pressed=true]{background:#335a7e;color:white;border-color:#6ba9df}
+#snapToggle:focus-visible,#snapToggle:hover{outline:1px solid #92d4ff}
+#picker section{min-width:min(315px,96%)}
+#picker #prompt{display:inline-block}

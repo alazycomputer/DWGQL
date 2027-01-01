@@ -148,3 +148,11 @@ nav .source span{display:none}
 .title small{display:none}
 .lead small{font-size:10px}
 }
+
+.source-links{display:flex;gap:6px 22px;flex-wrap:wrap;margin-top:18px;font-size:14px;color:#a7d6ff}
+.source-links a:hover{color:white}
+.source-links a,.notes a{text-decoration:underline;text-underline-offset:4px}
+.notes a{color:var(--blue)}
+#hint{max-width:98%;white-space:normal;text-align:center;width:max-content}
+#snapMark{stroke:#82ff8b;fill:#13311f80;stroke-width:2;pointer-events:none}
+.light #snapMark{stroke:#006a42;fill:#c4ffd580}

@@ -12,10 +12,11 @@ esbuild.buildSync({entryPoints:['web/viewer.js'],bundle:true,minify:true,target:
 esbuild.buildSync({entryPoints:['web/memory-worker.js'],bundle:true,minify:true,target:'chrome112',
  format:'esm',outfile:out+'/memory-worker.js',legalComments:'eof',
  external:['node:module','node:fs','node:path','node:url']});
+const patchXrefs=require('./web/xref-worker.cjs');
 const patchViewportWorker=require('./web/viewport-worker.cjs');
 for(const file of ['libredwg-parser-worker.js','memory-worker.js']){
  const target=path.join(out,file);
- fs.writeFileSync(target,patchViewportWorker(fs.readFileSync(target,'utf8')));
+ fs.writeFileSync(target,patchXrefs(patchViewportWorker(fs.readFileSync(target,'utf8'))));
 }
 const notices=['DWGQL uses the following runtime packages. See package-lock.json for exact sources.'];
 for(const [p,meta] of Object.entries(require('./package-lock.json').packages)){

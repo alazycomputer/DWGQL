@@ -5,7 +5,7 @@ param(
     [string]$Package
 )
 $ErrorActionPreference='Stop'
-if(!$Package){$Package=Join-Path $PSScriptRoot '..\dist\QuickLook.Plugin.DWGQL_v0.6.0.qlplugin'}
+if(!$Package){$Package=Join-Path $PSScriptRoot '..\dist\QuickLook.Plugin.DWGQL_v0.7.0.qlplugin'}
 Add-Type -AssemblyName PresentationFramework,PresentationCore,WindowsBase,System.Web.Extensions,System.IO.Compression.FileSystem
 $out=[IO.Directory]::CreateDirectory((Join-Path $PSScriptRoot 'out')).FullName
 $qa=Join-Path $out ('workspace-'+[guid]::NewGuid().ToString('N'))
@@ -108,6 +108,8 @@ try {
     $check=Invoke-PreviewJs @'
 (()=>{
  const state=()=>Array.from(document.querySelectorAll('#list button[aria-pressed]'),b=>b.getAttribute('aria-pressed'));
+ // Restore includes white masks deliberately hidden at first preview.
+ document.getElementById('restore').click();
  const before=state(),index=before.indexOf('true');
  if(index<0)return false;
  document.querySelectorAll('#list button[aria-pressed]')[index].click();
@@ -120,6 +122,12 @@ try {
     Write-Output "PASS layer panel, $count layers, visibility toggle and restore"
     Invoke-PreviewClick measure
     Wait-Preview {(Get-PreviewField measure).Tag} 'Distance mode'
+    Wait-Preview {(Invoke-PreviewJs 'document.querySelector("#snapToggle").getAttribute("aria-pressed")') -eq 'true'} 'Snap enabled'
+    [void](Invoke-PreviewJs 'document.querySelector("#picker").dispatchEvent(new KeyboardEvent("keydown",{key:"F3",code:"F3",bubbles:true}))')
+    Wait-Preview {(Invoke-PreviewJs 'document.querySelector("#snapToggle").getAttribute("aria-pressed")') -eq 'false'} 'F3 disables snapping'
+    [void](Invoke-PreviewJs 'document.querySelector("#snapToggle").click()')
+    Wait-Preview {(Invoke-PreviewJs 'document.querySelector("#snapToggle").getAttribute("aria-pressed")') -eq 'true'} 'Re-enable snapping'
+    Write-Output 'PASS Object Snap defaults, F3 and HUD toggle'
     [void](Invoke-PreviewJs '(()=>{for(const x of [260,510])document.getElementById("picker").dispatchEvent(new PointerEvent("pointerdown",{clientX:x,clientY:230,button:0}));return true})()')
     Wait-Preview {(Invoke-PreviewJs 'document.getElementById("distance").textContent') -match '[1-9][0-9.]* du'} 'Distance readout'
     $distance=Invoke-PreviewJs 'document.getElementById("distance").textContent'

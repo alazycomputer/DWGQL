@@ -1,31 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import {parseLibreDwgFile} from '@mlightcad/libredwg-converter/node';
+import {LibreDwg} from '@mlightcad/libredwg-web';
+import {packDrawing} from './memory-batches.js';
 
-// Keep the intermediate symbol definitions serialized until the converter
-// needs them. Unlike JSON, MessagePort preserves typed arrays and numbers.
-// Model and paper space still go through MLightCAD's normal layout handling.
-self.onmessage=async ({data})=>{
+// This dedicated worker never opens a block picker. Skip copying embedded
+// block icons from WASM and hex-encoding them. Proxy graphics use a different
+// API (dwg_entity_get_preview) and are needed for the actual drawing.
+LibreDwg.prototype.dwg_entity_block_header_get_preview=()=>null;
+
+self.onmessage=async ({data:{bytes,child}})=>{
  try{
-  const {database:model,stats}=await parseLibreDwgFile(data);
-  const {port1,port2}=new MessageChannel();
-  let group=[],count=0;
-  function flush(){
-   port1.postMessage(group);
-   group=[];
-   count=0;
-  }
-  for(const block of model.tables.BLOCK_RECORD.entries){
-   if(!block.entities?.length||/^\*?(model|paper)_space/i.test(block.name))continue;
-   group.push({name:block.name,entities:block.entities});
-   count+=block.entities.length;
-   block.entities=[];
-   if(count>=4096)flush();
-  }
-  if(group.length)flush();
-  port1.postMessage(null);
-  port1.close();
-  model.dwgqlBlocks=port2;
-  self.postMessage({model,data:stats},[port2]);
+  const {database:model,stats}=await parseLibreDwgFile(bytes);
+  const ports=packDrawing(model,!child&&bytes.byteLength>=4*1024*1024);
+  self.postMessage({model,data:stats},ports);
  }catch(error){
   self.postMessage({error:String(error?.message||error).slice(0,160)});
  }

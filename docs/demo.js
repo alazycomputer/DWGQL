@@ -82,7 +82,42 @@ function update(){
  $('drawing').setAttribute('transform','translate('+(left+x)+' '+(top+y)+') scale('+(factor*z)+')');
  $('scale').textContent=Math.round(z*100)+'%';
 }
+// This SVG sample demonstrates wall endpoints and midpoints only.
+// Use the screen transform for a constant pointer radius at every zoom.
+const wallPoints=[];
+for(const wall of plan.querySelectorAll('#Walls > g[fill] > rect')){
+ const x=wall.x.baseVal.value,y=wall.y.baseVal.value;
+ const w=wall.width.baseVal.value,h=wall.height.baseVal.value;
+ for(const [a,b] of [[0,0],[1,0],[1,1],[0,1],[.5,0],[.5,1],[0,.5],[1,.5]])
+  wallPoints.push({x:x+a*w,y:y+b*h,kind:a===.5||b===.5?'Midpoint':'Endpoint'});
+}
+const mark=document.createElementNS('http://www.w3.org/2000/svg','path');
+mark.id='snapMark';plan.append(mark);
+function pick(e,p){
+ let best=null,dist=e.pointerType==='touch'?14:9;
+ const scale=plan.getScreenCTM().a;
+ if(!e.shiftKey&&$('Walls').style.display!=='none'){
+  const [factor,left,top]=base();
+  for(const point of wallPoints){
+   const q={x:left+x+point.x*factor*z,y:top+y+point.y*factor*z,kind:point.kind};
+   if(tab&&(q.x<24||q.x>756||q.y<20||q.y>412))continue;
+   const delta=Math.hypot(p.x-q.x,p.y-q.y)*scale;
+   if(delta<dist){best=q;dist=delta}
+  }
+ }
+ if(!best){mark.removeAttribute('d');return p}
+ const r=6/scale;
+ mark.setAttribute('d',best.kind==='Endpoint'?
+  'M'+(best.x-r)+' '+(best.y-r)+'h'+2*r+'v'+2*r+'h'+(-2*r)+'Z':
+  'M'+best.x+' '+(best.y-r)+'l'+r+' '+2*r+'h'+(-2*r)+'Z');
+ return best;
+}
+function promptPoint(p){
+ const tip=p.kind?p.kind+' · ':'';
+ $('hint').textContent=tip+(start?'Select second point':'Select first point');
+}
 function measure(on){
+ mark.removeAttribute('d');
  measuring=on;start=null;$('segment').setAttribute('d','');
  $('measure').setAttribute('aria-pressed',on);plan.classList.toggle('measure',on);
  $('hint').hidden=!on;$('hint').textContent='Select first point';
@@ -109,22 +144,26 @@ function zoom(step,px=390,py=240){
 $('plus').onclick=()=>zoom(1.3);$('minus').onclick=()=>zoom(1/1.3);
 const pos=e=>new DOMPoint(e.clientX,e.clientY).matrixTransform(plan.getScreenCTM().inverse());
 plan.onpointerdown=e=>{
- const p=pos(e);
+ const p=measuring?pick(e,pos(e)):pos(e);
  if(measuring){
-  if(!start){start=p;$('hint').textContent='Select second point';$('segment').setAttribute('d','');return}
+  if(!start){start=p;promptPoint(p);$('segment').setAttribute('d','');return}
   line(p);start=null;return;
  }
  plan.setPointerCapture(e.pointerId);pan={x:p.x-x,y:p.y-y};
 };
 function line(p){
  $('segment').setAttribute('d','M'+start.x+' '+start.y+'L'+p.x+' '+p.y);
- $('hint').textContent='≈ '+Math.round(Math.hypot(start.x-p.x,start.y-p.y)*25/(z*base()[0]))+' mm';
+ $('hint').textContent=(p.kind?p.kind+' · ':'')+'≈ '+Math.round(Math.hypot(start.x-p.x,start.y-p.y)*25/(z*base()[0]))+' mm';
 }
 plan.onpointermove=e=>{
  const p=pos(e);
  if(pan){x=p.x-pan.x;y=p.y-pan.y;update()}
- if(start)line(p);
+ if(!measuring)return;
+ const q=pick(e,p);
+ if(start)line(q);
+ else if(!$('segment').getAttribute('d'))promptPoint(q);
 };
+plan.onpointerleave=()=>mark.removeAttribute('d');
 plan.onlostpointercapture=()=>pan=null;
 plan.ondblclick=()=>{if(!measuring)fit()};
 document.addEventListener('keydown',e=>{if(e.key==='Escape')panel(false)});

@@ -1,4 +1,4 @@
-param([string]$Names='sample',[string]$Package='dist\QuickLook.Plugin.DWGQL_v0.6.0.qlplugin',[string]$DrawingRoot='tests\inputs',[switch]$Controls,[switch]$LoadLarge,[switch]$Compare,[switch]$Palette,[switch]$AllLayouts,[switch]$CadOnly)
+param([string]$Names='sample',[string]$Package='dist\QuickLook.Plugin.DWGQL_v0.7.0.qlplugin',[string]$DrawingRoot='tests\inputs',[switch]$Controls,[switch]$LoadLarge,[switch]$Compare,[switch]$Palette,[switch]$AllLayouts,[switch]$CadOnly,[string]$ProjectRoot,[int]$ExpectRefs=-1)
 $ErrorActionPreference='Stop'
 Set-Location (Join-Path $PSScriptRoot '..')
 Add-Type -AssemblyName PresentationFramework,PresentationCore,WindowsBase,System.Web.Extensions,System.IO.Compression.FileSystem
@@ -64,6 +64,10 @@ try{
   $file=(Resolve-Path (Join-Path $DrawingRoot ($n+'.dwg'))).Path
   $clock=[Diagnostics.Stopwatch]::StartNew()
   $preview=[Activator]::CreateInstance($type,@($file.PSObject.BaseObject))
+  if($ProjectRoot){
+   $root=(Resolve-Path -LiteralPath $ProjectRoot).Path
+   $type.GetField('projectRoot',$flags).SetValue($preview,$root.PSObject.BaseObject)
+  }
   $window.Content=$preview
   try{
    if($CadOnly){
@@ -102,6 +106,11 @@ try{
    Write-Output ('Peak renderer growth {0:N0} MiB' -f ($peak/1MB))
    if(!(Field ready)){if($LoadLarge){throw "NO INTERACTIVE VIEW $status"};Write-Output "NO INTERACTIVE VIEW $status";continue}
    1..5 | ForEach-Object {Pump}
+   if($ExpectRefs -ge 0){
+    $text=(Field referenceLabel).Text
+    if(!$text.StartsWith("$ExpectRefs/")){throw "Expected $ExpectRefs loaded Xrefs, got $text"}
+    Write-Output "PASS $text"
+   }
    Capture "native-$n"
    $box=Field layouts
    Write-Output ("Layouts "+($box.Items -join ', '))

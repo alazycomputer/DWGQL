@@ -1,4 +1,4 @@
-param([string]$Names='sample',[string]$Package='dist\QuickLook.Plugin.DWGQL_v0.6.0.qlplugin',[string]$DrawingRoot='tests\inputs',[switch]$Controls)
+param([string]$Names='sample',[string]$Package='dist\QuickLook.Plugin.DWGQL_v0.7.0.qlplugin',[string]$DrawingRoot='tests\inputs',[switch]$Controls)
 $ErrorActionPreference='Stop'
 Set-Location (Join-Path $PSScriptRoot '..')
 Add-Type -AssemblyName PresentationFramework,PresentationCore,WindowsBase,System.Web.Extensions,System.IO.Compression.FileSystem
@@ -60,6 +60,21 @@ try {
  $window.Content=$null
  Write-Output 'PASS extension filter and damaged file handling'
  $file=(Resolve-Path (Join-Path $DrawingRoot ($Names+'.dwg'))).Path
+ # Exercise the host file boundary independently of the JavaScript resolver.
+ $sourceType=$asm.GetType('QuickLook.Plugin.DWGQL.XrefSource',$true)
+ $source=$sourceType.GetConstructors($flags)[0].Invoke(@((Join-Path $qa 'host.dwg').PSObject.BaseObject,$null))
+ $open=$sourceType.GetMethod('Open',$flags)
+ $child=Join-Path $qa 'child.dwg'
+ [IO.File]::Copy($file,$child)
+ [IO.File]::Copy($file,(Join-Path $qa 'host.dwg'))
+ foreach($name in '../child.dwg','host.dwg','NUL.dwg','C:/child.dwg','//server/share/child.dwg','invalid.dwg','child.dwg:stream.dwg'){
+  if($open.Invoke($source,@($name))){throw "Xref path accepted: $name"}
+ }
+ $stream=$open.Invoke($source,@('child.dwg'))
+ if(!$stream -or $stream.CanWrite -or $stream.Position -ne 0){throw 'Local DWG Xref unavailable'}
+ $stream.Dispose()
+ if($open.Invoke($source,@('child.dwg'))){throw 'Exceeded request budget'}
+ Write-Output 'PASS Xref path restrictions, header check, read-only open and request limit'
  $preview=[Activator]::CreateInstance($type,@($file.PSObject.BaseObject))
  $window.Content=$preview
  $end=[DateTime]::UtcNow.AddSeconds(15)
