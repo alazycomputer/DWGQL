@@ -111,7 +111,7 @@ namespace QuickLook.Plugin.DWGQL
             releaseText.Text=hasUpdate?"Plugin update available":"GitHub";
             installedVersion.Foreground=ColorBrush(hasUpdate?"#BCFFE0":"#97DBFF");
             string message=hasUpdate?"Plugin update available · v"+latest:
-                latest==null?"View the latest release":"No newer stable release";
+                latest==null?ReleaseCheck.Status:"No newer stable release (GitHub v"+latest+")";
             string tip="DWGQL v"+ReleaseCheck.Installed+" · "+message+" · Open GitHub";
             releaseButton.ToolTip=tip;
             AutomationProperties.SetName(releaseButton,tip);
@@ -120,6 +120,7 @@ namespace QuickLook.Plugin.DWGQL
         }
         private async void CheckForRelease()
         {
+            releaseButton.ToolTip="Checking GitHub for updates";
             var latest=await ReleaseCheck.Latest();
             if(!disposed)ShowRelease(latest);
         }

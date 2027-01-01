@@ -8,7 +8,7 @@ Preview a DWG in Windows File Explorer with **Space**. DWGQL adds a read-only dr
 
 ## Work from another computer
 
-[DWGQL v0.7.1](https://github.com/alazycomputer/DWGQL/releases/download/v0.7.1/DWGQL-source-v0.7.1.zip) includes the viewer, the WPF host, the CADImport adapter, the website and tests. [View the v0.7.1 screenshots](https://alazycomputer.github.io/DWGQL/#screenshots).
+[DWGQL v0.7.2](https://github.com/alazycomputer/DWGQL/releases/download/v0.7.2/DWGQL-source-v0.7.2.zip) includes the viewer, the WPF host, the CADImport adapter, the website and tests. [View the v0.7.2 screenshots](https://alazycomputer.github.io/DWGQL/#screenshots).
 
 Open `alazycomputer/DWGQL` in a GitHub-connected Codex environment, or clone it locally. [AGENTS.md](AGENTS.md) maps the source and verification steps. No previous PC, sibling repository, local drawing or AutoCAD installation is needed for development.
 
@@ -116,6 +116,8 @@ powershell.exe -NoProfile -STA -File tests/smoke.ps1 -DrawingRoot C:\Drawings -N
 powershell.exe -NoProfile -STA -File tests/workspace.ps1 -Drawing C:\Drawings\Plan.dwg
 powershell.exe -NoProfile -STA -File tests/guards.ps1 -DrawingRoot C:\Drawings -Names Plan
 ```
+
+Add `-CheckGitHub` to the workspace test to require a successful live release lookup. Check the installed button separately in QuickLook, which uses its own assembly binding rules.
 
 Test images and WebView profiles stay under `tests/out/`. Keep confidential drawings and captures out of public issues and commits.
 

@@ -48,6 +48,9 @@ try{
  try{$check=([xml]$r.ReadToEnd()).Metadata}finally{$r.Dispose()}
  if($check.Namespace -ne $plugin -or $check.Version -ne $version){throw 'Invalid metadata'}
  $asm=[Reflection.AssemblyName]::GetAssemblyName("$bin\$plugin.dll")
+ # QuickLook can redirect System.Net.Http to an unavailable runtime assembly.
+ $reflection=[Reflection.Assembly]::Load([IO.File]::ReadAllBytes("$bin\$plugin.dll"))
+ if($reflection.GetReferencedAssemblies().Name -contains 'System.Net.Http'){throw 'Incompatible QuickLook HTTP dependency'}
  if($asm.Name -ne $plugin -or $asm.Version.ToString(3) -ne $version){throw 'DLL version mismatch'}
  if([Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes("$bin\$plugin.dll")) -match '(?i)[a-z]:\\Users\\'){throw 'Build contains a local profile path'}
  if($archive.Entries.FullName -match 'CADImport.*\.dll$|\.(dwg|png|pdb|ttf|shx)$'){throw 'Unexpected private file'}

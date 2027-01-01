@@ -2,10 +2,11 @@
 # Run in Windows PowerShell -STA with the path to a trusted local drawing.
 param(
     [Parameter(Mandatory=$true)][string]$Drawing,
-    [string]$Package
+    [string]$Package,
+    [switch]$CheckGitHub
 )
 $ErrorActionPreference='Stop'
-if(!$Package){$Package=Join-Path $PSScriptRoot '..\dist\QuickLook.Plugin.DWGQL_v0.7.1.qlplugin'}
+if(!$Package){$Package=Join-Path $PSScriptRoot '..\dist\QuickLook.Plugin.DWGQL_v0.7.2.qlplugin'}
 Add-Type -AssemblyName PresentationFramework,PresentationCore,WindowsBase,System.Web.Extensions,System.IO.Compression.FileSystem
 $out=[IO.Directory]::CreateDirectory((Join-Path $PSScriptRoot 'out')).FullName
 $qa=Join-Path $out ('workspace-'+[guid]::NewGuid().ToString('N'))
@@ -72,6 +73,10 @@ try {
     $latest=$checks.GetMethod('Latest',$flags)
     $lookup=$latest.Invoke($null,@())
     Wait-Preview {$lookup.IsCompleted} 'Release lookup' 12
+    if($CheckGitHub){
+        if(!$lookup.Result){throw "No stable release metadata from GitHub. $((Get-PreviewField releaseButton).ToolTip)"}
+        Write-Output "PASS GitHub metadata v$($lookup.Result)"
+    }
     Invoke-PreviewPump
     $show=$type.GetMethod('ShowRelease',[Reflection.BindingFlags]'Instance,NonPublic')
     $installed=$asm.GetName().Version.ToString(3)
