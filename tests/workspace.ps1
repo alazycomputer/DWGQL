@@ -5,7 +5,7 @@ param(
     [string]$Package
 )
 $ErrorActionPreference='Stop'
-if(!$Package){$Package=Join-Path $PSScriptRoot '..\dist\QuickLook.Plugin.DWGQL_v0.4.0.qlplugin'}
+if(!$Package){$Package=Join-Path $PSScriptRoot '..\dist\QuickLook.Plugin.DWGQL_v0.6.0.qlplugin'}
 Add-Type -AssemblyName PresentationFramework,PresentationCore,WindowsBase,System.Web.Extensions,System.IO.Compression.FileSystem
 $out=[IO.Directory]::CreateDirectory((Join-Path $PSScriptRoot 'out')).FullName
 $qa=Join-Path $out ('workspace-'+[guid]::NewGuid().ToString('N'))
@@ -74,6 +74,32 @@ try {
         $encoder.Frames.Add([Windows.Media.Imaging.BitmapFrame]::Create($bitmap))
         $encoder.Save($stream)
     }finally{$stream.Dispose()}
+    foreach($tab in 1,2,3,0){
+        (Get-PreviewField sections).SelectedIndex=$tab
+        Invoke-PreviewPump
+        if(!(Get-PreviewField ribbon).IsVisible){throw "Missing ribbon $tab"}
+    }
+    Invoke-PreviewClick minimize
+    Wait-Preview {!(Get-PreviewField ribbon).IsVisible} 'Minimize ribbon'
+    Invoke-PreviewClick minimize
+    Wait-Preview {(Get-PreviewField ribbon).IsVisible} 'Expand ribbon'
+    Invoke-PreviewClick gridSwitch
+    Wait-Preview {(Get-PreviewField gridSwitch).Tag} 'Grid'
+    if(!(Invoke-PreviewJs 'document.getElementById("draftGrid").width>0')){throw 'Grid did not paint'}
+    Save-PreviewCapture grid
+    Invoke-PreviewClick gridSwitch
+    Invoke-PreviewClick commandKey
+    Wait-Preview {!(Get-PreviewField commandKey).Tag} 'Hide command line'
+    Invoke-PreviewClick commandKey
+    Wait-Preview {(Get-PreviewField commandKey).Tag} 'Show command line'
+    foreach($cmd in 'ZI','ZP','LA'){
+        [void](Invoke-PreviewJs ("(()=>{const i=document.getElementById('cmdInput'); i.value='$cmd'; i.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));return true})()"))
+        1..3|ForEach-Object {Invoke-PreviewPump}
+    }
+    Wait-Preview {(Get-PreviewField layers).Tag} 'Layer alias'
+    Invoke-PreviewClick layers
+    Wait-Preview {!((Get-PreviewField layers).Tag)} 'Close command'
+    Write-Output 'PASS tabs, minimize, grid, command line, zoom and layer alias'
     Invoke-PreviewClick layers
     Wait-Preview {(Get-PreviewField layers).Tag} 'Layer panel'
     $count=Invoke-PreviewJs 'document.querySelectorAll("#list button[aria-pressed]").length'

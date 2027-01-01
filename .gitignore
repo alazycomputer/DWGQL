@@ -25,3 +25,12 @@ tests/__pycache__/
 *.pdb
 *.dwf
 *.dwl*
+tests/inputs/
+*.tabs
+*.dwl
+.env
+.env.*
+*.pfx
+*.key
+*.pem
+.vs/

@@ -1,0 +1,7 @@
+{
+  "name": "dwgql-local-comparison",
+  "private": true,
+  "devDependencies": {
+    "playwright-core": "1.66.1"
+  }
+}

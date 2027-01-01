@@ -11,6 +11,9 @@ if (!$SkipBuild) {
   }
   Move-Item -LiteralPath $reference -Destination 'lib\QuickLook.Common.dll'
  }
+ if((Get-FileHash -LiteralPath 'lib\QuickLook.Common.dll').Hash -ne 'A1971635913F89968E9B5A55EB05CA28B06881CAEFBDA9E3A0EEE8B33C979576'){
+  throw 'Unexpected local build reference. See lib/README.md.'
+ }
  if(!(Test-Path node_modules\esbuild)){ npm.cmd ci --ignore-scripts --no-audit --no-fund; if($LASTEXITCODE){throw 'npm ci failed'} }
  node build-web.cjs
  if($LASTEXITCODE){throw 'Asset build failed'}
@@ -38,7 +41,7 @@ try{
 }finally{$archive.Dispose()}
 $archive=[IO.Compression.ZipFile]::OpenRead($tmp)
 try{
- foreach($n in @("$plugin.dll","DwgqlCadHost.exe",'Assets/viewer.html','Assets/viewer.js','Assets/fonts.json','Assets/libredwg-web.wasm','Assets/libredwg-parser-worker.js','Assets/mtext-renderer-worker.js','LICENSES/NOTICE.txt','runtimes/win-x64/native/WebView2Loader.dll','runtimes/win-x86/native/WebView2Loader.dll','runtimes/win-arm64/native/WebView2Loader.dll')){
+ foreach($n in @("$plugin.dll","DwgqlCadHost.exe",'Assets/viewer.html','Assets/viewer.js','Assets/fonts.json','Assets/libredwg-web.wasm','Assets/libredwg-parser-worker.js','Assets/memory-worker.js','Assets/mtext-renderer-worker.js','LICENSES/NOTICE.txt','runtimes/win-x64/native/WebView2Loader.dll','runtimes/win-x86/native/WebView2Loader.dll','runtimes/win-arm64/native/WebView2Loader.dll')){
   if(!$archive.GetEntry($n).Length){throw "Missing $n"}
  }
  $r=[IO.StreamReader]::new($archive.GetEntry('QuickLook.Plugin.Metadata.config').Open())

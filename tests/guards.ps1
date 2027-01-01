@@ -1,4 +1,4 @@
-param([string]$Names='walls',[string]$Package='dist\QuickLook.Plugin.DWGQL_v0.4.0.qlplugin',[string]$DrawingRoot='..\DWG-Benchmark\inputs',[switch]$Controls)
+param([string]$Names='sample',[string]$Package='dist\QuickLook.Plugin.DWGQL_v0.6.0.qlplugin',[string]$DrawingRoot='tests\inputs',[switch]$Controls)
 $ErrorActionPreference='Stop'
 Set-Location (Join-Path $PSScriptRoot '..')
 Add-Type -AssemblyName PresentationFramework,PresentationCore,WindowsBase,System.Web.Extensions,System.IO.Compression.FileSystem

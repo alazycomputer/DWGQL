@@ -8,7 +8,15 @@ for(const f of ['libredwg-parser-worker.js','libredwg-web.wasm'])asset(base+'lib
 asset(base+'cad-simple-viewer/dist/mtext-renderer-worker.js');
 esbuild.buildSync({entryPoints:['web/viewer.js'],bundle:true,minify:true,target:'chrome112',format:'esm',
  outfile:out+'/viewer.js',define:{'process.env.NODE_ENV':'"production"','import.meta.env.DEV':'false','import.meta.env.PROD':'true'},
- loader:{'.png':'dataurl','.svg':'dataurl'},legalComments:'eof'});
+ loader:{'.css':'text','.png':'dataurl','.svg':'dataurl'},legalComments:'eof'});
+esbuild.buildSync({entryPoints:['web/memory-worker.js'],bundle:true,minify:true,target:'chrome112',
+ format:'esm',outfile:out+'/memory-worker.js',legalComments:'eof',
+ external:['node:module','node:fs','node:path','node:url']});
+const patchViewportWorker=require('./web/viewport-worker.cjs');
+for(const file of ['libredwg-parser-worker.js','memory-worker.js']){
+ const target=path.join(out,file);
+ fs.writeFileSync(target,patchViewportWorker(fs.readFileSync(target,'utf8')));
+}
 const notices=['DWGQL uses the following runtime packages. See package-lock.json for exact sources.'];
 for(const [p,meta] of Object.entries(require('./package-lock.json').packages)){
  if(!p||meta.dev)continue;

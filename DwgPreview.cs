@@ -42,8 +42,8 @@ namespace QuickLook.Plugin.DWGQL
         private readonly TextBlock status=new TextBlock();
         private readonly LayoutStrip layouts=new LayoutStrip();
         private readonly ListBox palette=Choices("Drawing background");
-        private static readonly string[] ColorsRgb={"FFFFFF","FFFFF5","211E30","C8C8C8","000000"};
-        private static int preferredColor=4;
+        private static readonly string[] ColorsRgb={"FFFFFF","FFFFF5","211E30","C8C8C8","000000","212830"};
+        private static int preferredColor=5;
         private string CanvasRgb => ColorsRgb[palette.SelectedIndex];
         private string resumeLayout;
         private readonly Button fit,alternate,action;
@@ -57,6 +57,7 @@ namespace QuickLook.Plugin.DWGQL
         private string input,viewUrl,summary;
         private bool caution;
         private long memoryBase;
+        private RenderBudget budget;
         private int ticks;
         private static Brush ColorBrush(string hex) { return (Brush)new BrushConverter().ConvertFromString(hex); }
         internal static Button Tool(string title,string hint,RoutedEventHandler handler)
@@ -69,11 +70,12 @@ namespace QuickLook.Plugin.DWGQL
             frame.SetValue(Border.BackgroundProperty,new TemplateBindingExtension(Button.BackgroundProperty));
             frame.SetValue(Border.PaddingProperty,new TemplateBindingExtension(Button.PaddingProperty));
             var content=new FrameworkElementFactory(typeof(ContentPresenter));
-            content.SetValue(FrameworkElement.HorizontalAlignmentProperty,HorizontalAlignment.Center);
+            content.SetValue(FrameworkElement.HorizontalAlignmentProperty,new TemplateBindingExtension(Control.HorizontalContentAlignmentProperty));
+            b.HorizontalContentAlignment=HorizontalAlignment.Center;
             content.SetValue(FrameworkElement.VerticalAlignmentProperty,VerticalAlignment.Center);
             frame.AppendChild(content);
             b.Template=new ControlTemplate(typeof(Button)){VisualTree=frame};
-            b.MouseEnter+=(s,e)=>b.Background=ColorBrush("#446375");
+            b.MouseEnter+=(s,e)=>b.Background=ColorBrush("#53677E");
             b.MouseLeave+=(s,e)=>Mark(b,b.Tag is bool on && on);
             b.Click+=handler;
             return b;
@@ -89,7 +91,17 @@ namespace QuickLook.Plugin.DWGQL
             RowDefinitions.Add(new RowDefinition {Height=GridLength.Auto});
             RowDefinitions.Add(new RowDefinition {Height=GridLength.Auto});
             foreach(var strip in new[]{layouts,cad.tabs}){
-                SetRow(strip,3);SetColumnSpan(strip,2);Children.Add(strip);
+                var line=new DockPanel{Background=ColorBrush("#242D38")};
+                line.SetBinding(VisibilityProperty,new System.Windows.Data.Binding("Visibility"){Source=strip});
+                foreach(int step in new[]{-1,1}){
+                    var move=Tool(step<0?"‹":"›",step<0?"Previous layout":"Next layout",(s,e)=>{
+                        if(strip.Items.Count>0)strip.SelectedIndex=(strip.SelectedIndex+strip.Items.Count+step)%strip.Items.Count;
+                    });
+                    move.MinWidth=22;move.Margin=new Thickness(0);move.Padding=new Thickness(0);move.Height=24;
+                    move.FontSize=18;move.Background=Brushes.Transparent;line.Children.Add(move);
+                }
+                line.Children.Add(strip);
+                SetRow(line,3);SetColumnSpan(line,2);Children.Add(line);
             }
             SetRow(stage,1);
             Children.Add(stage);
@@ -97,10 +109,10 @@ namespace QuickLook.Plugin.DWGQL
             cad.Visibility=Visibility.Collapsed;Children.Add(cad);
             var modes=new DockPanel();
             SetColumnSpan(modes,2);Children.Add(modes);
-            var colors=new[]{"White","Cream","Deep","Grey","OLED Black"};
+            var colors=new[]{"White","Cream","Deep","Grey","OLED Black","Drafting"};
             for(var i=0;i<colors.Length;i++){
                 var item=new ListBoxItem {Tag=colors[i],ToolTip=colors[i]+"  #"+ColorsRgb[i],
-                    Content=new Border{Background=ColorBrush("#"+ColorsRgb[i]),Width=17,Height=17,BorderThickness=new Thickness(1),BorderBrush=Brushes.SlateGray}};
+                    Content=new Border{Background=ColorBrush("#"+ColorsRgb[i]),Width=15,Height=15,BorderThickness=new Thickness(1),BorderBrush=Brushes.SlateGray}};
                 System.Windows.Automation.AutomationProperties.SetName(item,colors[i]);
                 palette.Items.Add(item);
             }
@@ -127,11 +139,11 @@ namespace QuickLook.Plugin.DWGQL
             caption.Margin=new Thickness(28);
             stage.Children.Add(caption);
             SetRow(footer,2);Children.Add(footer);
-            progress.Foreground=ColorBrush("#4CE2C7"); progress.Background=Brushes.Transparent;
+            progress.Foreground=ColorBrush("#269EF3"); progress.Background=Brushes.Transparent;
             footer.Children.Add(progress);
-            var bar=new DockPanel{Margin=new Thickness(11,2,10,2)};
+            var bar=new DockPanel{Margin=new Thickness(9,1,6,1)};
             footer.Children.Add(bar);
-            var state=Label("MLightCAD",11,"#7DC9FF");
+            var state=Label("MLightCAD",11,"#9BD8FF");
             state.FontWeight=FontWeights.SemiBold;
             state.Margin=new Thickness(0,0,12,0);
             bar.Children.Add(state);
@@ -154,6 +166,16 @@ namespace QuickLook.Plugin.DWGQL
             status.Margin=new Thickness(0,0,8,0);
             status.FontSize=12;
             position.FontFamily=new FontFamily("Consolas");
+            position.Margin=new Thickness(4,0,10,0);
+            gridSwitch=Quick("grid","Grid · F7",(s,e)=>Command("grid"));
+            weightSwitch=Quick("weight","Show lineweight",(s,e)=>Command("weight"));
+            commandKey=Quick("coords","Command line · Ctrl+9",(s,e)=>Command("cmdline"));
+            tail.Children.Add(spaceLabel);
+            tail.Children.Add(Divider());
+            foreach(var b in new[]{gridSwitch,weightSwitch,commandKey,
+                Quick("layers","Layer properties",(s,e)=>Command("layers")),
+                Quick("focus","Clean screen · Ctrl+0",(s,e)=>Clean(!clean))})tail.Children.Add(b);
+            DockPanel.SetDock(tail,Dock.Right);bar.Children.Add(tail);
             DockPanel.SetDock(position,Dock.Right);bar.Children.Add(position);
             bar.Children.Add(status);
             Status("Opening…");UpdateControls();
@@ -172,7 +194,9 @@ namespace QuickLook.Plugin.DWGQL
             cad.Visibility=engine.SelectedIndex==0?Visibility.Collapsed:Visibility.Visible;
             ColumnDefinitions[0].Width=new GridLength(cadOnly?0:1,GridUnitType.Star);
             ColumnDefinitions[1].Width=new GridLength(engine.SelectedIndex==0?0:1,GridUnitType.Star);
+            if(clean)Clean(false);
             if(cadOnly)Command("dismiss");
+            BuildPanels();
             hint.Text=Comparing?"Left   MLightCAD     /     Right   CADImport snapshot     ·     Shared layout, independent zoom":
                 cadOnly?"CADImport snapshot   ·   Wheel to zoom, drag to pan, double-click to fit":
                 "CADImport can open linked files. Use it only with trusted drawings.";
@@ -202,7 +226,11 @@ namespace QuickLook.Plugin.DWGQL
             inspect.Visibility=cadOnly?Visibility.Collapsed:Visibility.Visible;
             inspect.IsEnabled=ready&&!saved;
             inspect.Opacity=inspect.IsEnabled?1:.46;
-            modeLabel.Visibility=engine.IsVisible?Visibility.Collapsed:Visibility.Visible;
+            tail.IsEnabled=ready&&!saved;
+            spaceLabel.Text=ActiveLayout=="Model"?"MODEL":"PAPER";
+            position.Visibility=ActualWidth<735||Comparing?Visibility.Collapsed:Visibility.Visible;
+            tail.Visibility=ActualWidth<560||Comparing?Visibility.Collapsed:Visibility.Visible;
+            modeLabel.Visibility=engine.IsVisible||ActualWidth<630?Visibility.Collapsed:Visibility.Visible;
             if(!ready){ Mark(layers,false);Mark(measure,false);Mark(weight,false);Mark(windowZoom,false);Mark(pan,false); }
             if(!ready||saved||cadOnly)position.Text="";
             if(!ready&&clean)Clean(false);
@@ -231,7 +259,9 @@ namespace QuickLook.Plugin.DWGQL
                 }
                 else caption.Text="Preparing interactive drawing…";
                 if(drawing.Length>Drawing.ManualLimit){Reset("Interactive limit is 64 MiB.");return;}
-                if(!CadPane.Available){engine.Visibility=hint.Visibility=Visibility.Collapsed;}
+                hasCad=CadPane.Available;
+                engine.Visibility=hasCad&&ActualWidth>=512?Visibility.Visible:Visibility.Collapsed;
+                hint.Visibility=hasCad?Visibility.Visible:Visibility.Collapsed;
                 metrics.Text=(drawing.Length/1048576.0).ToString("0.00")+" MiB    /    READ ONLY";
                 engineBar.Visibility=Visibility.Visible;
                 if(drawing.Length>Drawing.AutomaticLimit){Reset("Large drawing · "+(drawing.Length/1048576.0).ToString("0.0")+" MiB. Load on demand.");return;}
@@ -261,6 +291,7 @@ namespace QuickLook.Plugin.DWGQL
             input="https://input.dwgql.local/"+id+"/";
             viewUrl=Page+"?id="+id+"&bg="+CanvasRgb+(drawing.Thumbnail!=null?"&png=1":"");
             partial=false;ready=false;saved=false;memoryBase=0;ticks=0;
+            budget=RenderBudget.For(drawing);
             elapsed.Restart();timer.Start();
             Status(drawing.Bitmap!=null?"Saved preview · Starting viewer…":"Starting viewer…");
             UpdateControls();
@@ -339,7 +370,17 @@ namespace QuickLook.Plugin.DWGQL
                         if(ready&&!saved)position.Text=msg["value"] as string;
                         break;
                     case "clean": Clean(!clean);break;
+                    case "layerInfo":
+                        countLabel.Text=Convert.ToInt32(msg["count"])+" layers";break;
+                    case "navigation":
+                        Mark(gridSwitch,Convert.ToBoolean(msg["grid"]));
+                        Mark(lineSwitch,Convert.ToBoolean(msg["grid"]));
+                        Mark(navSwitch,Convert.ToBoolean(msg["navbar"]));
+                        Mark(cmdSwitch,Convert.ToBoolean(msg["cmdline"]));
+                        Mark(commandKey,Convert.ToBoolean(msg["cmdline"]));break;
                     case "tools":
+                        Mark(isolate,Convert.ToBoolean(msg["isolate"]));
+                        Mark(weightSwitch,Convert.ToBoolean(msg["weight"]));
                         Mark(windowZoom,Convert.ToBoolean(msg["window"]));
                         Mark(pan,Convert.ToBoolean(msg["pan"]));
                         Mark(layers,Convert.ToBoolean(msg["layers"]));
@@ -367,6 +408,8 @@ namespace QuickLook.Plugin.DWGQL
                         caution=alerts.Count>0;
                         summary=caution?String.Join(" · ",alerts)+" · Check original":
                           "Interactive  ·  "+elapsed.Elapsed.TotalSeconds.ToString("0.00")+" s  ·  Wheel to zoom, middle-drag to pan";
+                        if(type=="ready" && Convert.ToInt32(msg["hiddenMasks"])>0)
+                            summary="Opened with white masks hidden  ·  Layers > Restore  ·  "+summary;
                         Status(summary,caution);
                         UpdateControls();
                         if(type=="ready" && !viewUrl.Contains("&bg="+CanvasRgb))Command("background",CanvasRgb);
@@ -409,11 +452,11 @@ namespace QuickLook.Plugin.DWGQL
             return total;
         }
         private void OnTick(object sender,EventArgs e){
-            var limit=drawing.Length>Drawing.AutomaticLimit?90:60;
+            var limit=drawing.Length>Drawing.AutomaticLimit?150:60;
             if(elapsed.IsRunning&&elapsed.Elapsed.TotalSeconds>=limit){Reset("Timed out after "+limit+" seconds.");return;}
             if(web==null||web.CoreWebView2==null)return;
             if(ready && ++ticks%8!=0)return;
-            if(Memory(web.CoreWebView2)-memoryBase>2800L*1024*1024)Reset("Stopped to limit memory use.");
+            if(budget.Exceeded(Memory(web.CoreWebView2)-memoryBase))Reset("Stopped to limit memory use.");
         }
         private void Fail(WebView2 source,string message){
             Dispatcher.BeginInvoke(new Action(()=>{if(!disposed&&source!=null&&web==source)Reset(message);}));

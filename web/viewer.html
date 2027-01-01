@@ -3,38 +3,99 @@
 <title>DWGQL</title>
 <style>
 *{box-sizing:border-box}html,body,#view,#cover{margin:0;width:100%;height:100%;overflow:hidden;background:#131b23;color:#95aabd;font:14px 'Segoe UI',sans-serif}
+#view{height:calc(100% - 34px)}body.fullCanvas #view{height:100%}
 #cover{position:fixed;inset:0;display:grid;place-items:center;z-index:2147483646}#cover img{max-width:87vw;max-height:82vh;min-width:min(55vw,490px);object-fit:contain}
 #cover[hidden],#busy{display:none}
-#layers,#picker,#navigation{position:fixed;z-index:100000;color:#ebf2fa;font:13px "Segoe UI",sans-serif}
-#navigation{inset:0;touch-action:none}
+#layers,#picker,#navigation{position:fixed;z-index:100000;color:#edf3fb;font:13px "Segoe UI",sans-serif}
+#navigation,#picker{inset:0;touch-action:none;outline:none;z-index:94000}
 #selection{position:absolute;pointer-events:none;border:1px solid #8ed4ff;background:#1b86ed42}
-#layers{top:12px;right:12px;bottom:12px;width:min(300px,calc(100vw - 24px));background:#252f3dfc;border:1px solid #536073;box-shadow:0 8px 34px #0008;border-radius:5px}
+#layers{top:0;right:0;bottom:42px;width:min(316px,100vw);background:#2d3541;border:1px solid #161e28;box-shadow:-3px 4px 14px #0006;color-scheme:dark;user-select:none}
 #layers:not([hidden]){display:flex;flex-direction:column}
-#layers header,#list>div{display:flex;align-items:center}
-#layers header{padding:7px 10px 7px 14px;background:#334052;border-bottom:1px solid #516179;font-size:14px}
-#layerCount{color:#adbed6;margin:0 auto 0 10px;font-size:12px}
-#layers button,#filter{color:inherit;font:inherit;background:none;border:0;padding:6px 9px;cursor:pointer}
-#filter{margin:12px;background:#192330;border:1px solid #52647b;cursor:text}
-#filter::placeholder{color:#aabbcd}
-#list{padding:0 6px;flex:1;overflow:auto;scrollbar-color:#52647b #252f3d}
-#list button:first-child{display:flex;align-items:center;gap:10px;flex:1;min-width:0;text-align:left}
-#list button:first-child:before{content:'';width:8px;height:8px;flex:none;border:1px solid #fdcd66;border-radius:50%;background:#fdcd66;box-shadow:0 0 6px #fdcd6644}
-#list button[aria-pressed=false]:before{background:none;border-color:#adbed6;box-shadow:none}
-#list button[aria-pressed=false]{opacity:.55}
-#list button:last-child,#layers #closePanel{font:19px/1 "Segoe UI Symbol",sans-serif;color:#abc6df}
-#list i{height:12px;width:12px;flex:none;background:#fff;border:1px solid #acbcc755}
+#layers header,#layers footer,#layers .search,#layers .controls,#list>div,#layers button{display:flex;align-items:center}
+#layers header{padding:0 4px 0 12px;min-height:39px;background:#242c37;gap:9px;border-bottom:1px solid #161e28}
+#layers header strong{font-size:14px;font-weight:600}
+#layerCount{color:#adc0d5;font-size:12px;margin-right:auto;font-variant-numeric:tabular-nums}
+#layers button,#filter{color:inherit;font:inherit;background:none;border:0;padding:0;cursor:pointer}
+#layers button{flex:none;justify-content:center;gap:5px;min-height:28px;min-width:28px;border-radius:2px}
+#layers button:focus-visible{outline:1px solid #7dcbff;outline-offset:-2px}
+#layers svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+#layers header>svg{width:22px;height:22px;color:#74c9ff}
+#layers .search{margin:9px 10px 7px;background:#1c242f;border:1px solid #525e70;border-radius:2px;padding:0 8px;gap:8px;color:#b8cadc}
+#layers .search:focus-within{border-color:#49a9ff}
+#filter{flex:1;min-width:0;height:29px;outline:none;cursor:text;color:#fff}
+#filter::placeholder{color:#adbed1}
+#layers .controls{gap:3px;font-size:12px;margin:0 10px 8px;color:#ccdae8}
+#layers .controls button{padding:0 8px;min-height:26px}
+#layers .controls #isolate{margin-left:auto}
+#layers .controls button[aria-pressed=true]{background:#405e7f;box-shadow:inset 0 0 0 1px #578dc2;color:#fff}
+#layers footer{border-top:1px solid #47505c;gap:4px;padding:5px 6px;background:#272f3b;color:#dce7f5;font-size:12px}
+#layers footer button{padding:0 7px}
+#layers #restore{margin-left:auto;color:#8ed6ff}
+#list{padding:0;flex:1;overflow:auto;border-top:1px solid #151c25;background:#252e3b;scrollbar-color:#586679 transparent;scrollbar-width:thin;overscroll-behavior:contain}
+#list>div{height:33px;content-visibility:auto;padding-right:4px;border-bottom:1px solid #38414f;gap:1px}
+#list>div:hover{background:#334255}
+#list button:first-child{flex:1;min-width:0;justify-content:flex-start;padding:0 5px 0 12px;text-align:left;gap:10px;align-self:stretch}
+#list button:first-child svg{color:#ffd367}
+#list .bulb{fill:currentColor;fill-opacity:.76}
+#list .ice,#list .frozen .bulb{display:none}
+#list .off .bulb{fill:none}
+#list .off button:first-child,#list .off button:first-child svg{color:#9fadc1}
+#list .frozen .ice{display:block;color:#8fcaff}
+#list button:last-child{color:#b2cae5}
+#list button:disabled{opacity:.32;cursor:default}
+#list button:disabled:hover{background:none}
+#list i{height:12px;width:12px;flex:none;background:#fff;box-shadow:inset 0 0 0 1px #adbcd44d,0 0 0 1px #161c24}
+#list .off i{opacity:.62}
 #list span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#layers button:hover{background:#455972}
-#layers #restore{color:#89cffb;padding:11px;border-top:1px solid #49596d}
-#picker{inset:0;cursor:crosshair;touch-action:none;outline:none}
-#picker svg{width:100%;height:100%;stroke:#ffcd55;stroke-width:2;fill:#213047;filter:drop-shadow(0 1px 2px #111)}
-#picker section{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);max-width:95%;width:max-content;background:#202935f7;border:1px solid #647488;padding:9px 18px;border-radius:4px;text-align:center}
-#distance{font:14px Consolas,monospace;color:#ffdb89}
+#list p{color:#b4c7dc;text-align:center;margin:18px 5px}
+#layers button:enabled:hover{background:#445a73;color:#fff}
+#picker{cursor:crosshair}
+#picker svg{width:100%;height:100%;stroke:#6bcaff;stroke-width:1.6;fill:none;filter:drop-shadow(0 1px 1px #172432)}
+#picker circle{fill:#213047;stroke:#ffcc5e;stroke-width:2}
+#picker #axis{stroke:#c2ddff;stroke-width:1;stroke-dasharray:5 4}
+#picker section{position:absolute;bottom:47px;left:50%;transform:translateX(-50%);max-width:96%;width:max-content;background:#262e39f7;border:1px solid #5b687a;border-left:3px solid #57b6ff;box-shadow:0 2px 9px #0005;padding:7px 12px;pointer-events:none}
+#distance{color:#f3f7fd;font:14px Consolas,monospace}
+#distance strong{color:#ffd375;font-weight:500}
+#distance span{display:inline-block;color:#bcd7ef;margin-left:12px}
 #prompt{display:block;margin-top:3px;font-size:12px;color:#c0cee1}
+@media(pointer:coarse){#list>div{height:43px}#layers button{min-height:36px;min-width:36px}}
+@media(max-height:300px){#layers .controls{margin-bottom:4px}#layers header{min-height:30px}#layers .search{margin:4px 10px}#layers footer{padding:2px}#layers{bottom:0}}
 </style></head><body><div id="view"></div><div id="busy"></div><div id="cover"><span>Preparing drawing…</span></div>
 <div id="navigation" hidden><div id="selection" hidden></div></div>
-<aside id="layers" hidden><header><strong>Layers</strong><span id="layerCount"></span><button id="closePanel" aria-label="Close layers">×</button></header>
-<input id="filter" type="search" autocomplete="off" placeholder="Find a layer" aria-label="Filter layers">
-<div id="list"></div><button id="restore">Restore original visibility</button></aside>
-<div id="picker" hidden tabindex="-1"><svg><path id="ruler"/><circle id="point0" r="4"/><circle id="point1" r="4"/></svg><section><div id="distance"></div><span id="prompt"></span></section></div>
+<aside id="layers" hidden aria-label="Layers">
+ <header>
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 7 12 2l10 5-10 5Z" fill="#408eca"/><path d="m2 12 10 5 10-5M2 17l10 5 10-5"/></svg>
+  <strong>Layers</strong><span id="layerCount"></span>
+  <button id="closePanel" aria-label="Close layers" title="Close layers (Esc)"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
+ </header>
+ <label class="search">
+  <svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></svg>
+  <input id="filter" type="search" autocomplete="off" placeholder="Search layers" aria-label="Filter layers" spellcheck="false">
+ </label>
+ <div class="controls" role="group" aria-label="Layer filters">
+  <button data-filter="all" aria-pressed="true">All</button>
+  <button data-filter="on" aria-pressed="false">Visible</button>
+  <button data-filter="off" aria-pressed="false">Hidden</button>
+  <button id="isolate" title="Select a layer to show it alone" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5"/><path d="m5 12 7-4 7 4-7 4Z" fill="currentColor" fill-opacity=".45"/></svg><span>Isolate</span></button>
+ </div>
+ <div id="list" role="group" aria-label="Drawing layers"></div>
+ <footer>
+  <button id="showAll" title="Turn on and thaw all layers"><svg viewBox="0 0 24 24"><path d="M9 17c0-3-3-3-3-8a6 6 0 0 1 12 0c0 5-3 5-3 8zM10 20h4" fill="#f5c55f" stroke="#ffd467"/></svg>All on</button>
+  <button id="hideAll" title="Turn off all layers"><svg viewBox="0 0 24 24"><path d="M9 17c0-3-3-3-3-8a6 6 0 0 1 12 0c0 5-3 5-3 8zM10 20h4m-12-16 20 16"/></svg>All off</button>
+  <button id="restore" title="Restore original visibility"><svg viewBox="0 0 24 24"><path d="M4 5v6h6M4 11a8 8 0 1 1 2 7"/></svg>Restore</button>
+ </footer>
+</aside>
+<template id="layerRow">
+ <div>
+  <button type="button">
+   <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path class="bulb" d="M9 17c0-3-3-3-3-8a6 6 0 0 1 12 0c0 5-3 5-3 8zM10 20h4"/>
+    <path class="ice" d="M12 2v20M3.3 7l17.4 10M3.3 17 20.7 7M9 4l3 3 3-3M9 20l3-3 3 3M4 11l4-1-1-4m13 7-4 1 1 4M4 13l4 1-1 4m13-7-4-1 1-4"/>
+   </svg>
+   <i></i><span></span>
+  </button>
+  <button type="button"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="6"/><path d="m14.5 14.5 6.5 6.5M10 7v6M7 10h6"/></svg></button>
+ </div>
+</template>
+<div id="picker" hidden tabindex="-1"><svg><path id="axis"/><path id="ruler"/><circle id="point0" r="4"/><circle id="point1" r="4"/></svg><section><div id="distance"></div><span id="prompt"></span></section></div>
 <script type="module" src="viewer.js"></script></body></html>

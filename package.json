@@ -1,10 +1,12 @@
 {
   "private": true,
   "name": "dwgql",
-  "version": "0.4.0",
+  "version": "0.6.0",
   "license": "GPL-3.0-or-later",
   "scripts": {
-    "build:web": "node build-web.cjs"
+    "build:web": "node build-web.cjs",
+    "test": "node --test tests/fills.test.js tests/viewport-worker.test.js",
+    "check": "npm test && npm run build:web"
   },
   "dependencies": {
     "@mlightcad/cad-simple-viewer": "1.9.0",

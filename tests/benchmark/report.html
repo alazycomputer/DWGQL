@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>DWGQL · Rendering comparison</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#10171f;color:#ecf1f5;font:15px/1.5 'Segoe UI',sans-serif;font-variant-numeric:tabular-nums;--ml:#67dfc6;--cad:#ffbc71;--line:#2f404e}
+main{max-width:1640px;margin:auto;padding:24px clamp(16px,3vw,52px) 54px}
+header,nav,section,.stats,aside,summary,.bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{padding-bottom:18px;border-bottom:1px solid var(--line);justify-content:space-between}
+.logo{color:var(--ml);letter-spacing:.12em;font-weight:750;font-size:14px}
+h1,h2,p{margin:0}h1{font-size:23px;letter-spacing:-.4px;font-weight:600}h2{font-size:19px;margin:28px 0 10px}small,.muted,aside,details,footer{color:#a8bac9;font-size:13px}
+.stats{gap:25px}.stats b{font-size:23px;display:block;font-weight:600;line-height:1.16}
+.ml{color:var(--ml)}.cad{color:var(--cad)}nav{margin:22px 0 14px;gap:8px}
+select,button{font:inherit;color:inherit;border:1px solid #44576a;background:#1d2a37;border-radius:6px;padding:7px 12px;cursor:pointer}
+button:hover,select:hover{background:#314355}select{font-weight:600;max-width:100%}
+#info{flex:1;min-width:150px;margin-left:6px}
+section{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+article{background:#1b2733;border:1px solid var(--line);border-radius:9px;overflow:hidden;min-width:0}
+.bar{justify-content:space-between;padding:11px 15px}
+.view{aspect-ratio:1500/940;background:#05080b;position:relative;overflow:hidden;cursor:grab;touch-action:none}
+.view img{width:100%;height:100%;object-fit:contain;user-select:none;display:block;transform-origin:0 0;pointer-events:none}
+.view:active{cursor:grabbing}
+.view span{position:absolute;top:44%;left:12%;right:12%;text-align:center;color:#ffc686}
+.view span:not(:empty){background:#223042e8;border-radius:5px;padding:8px}
+#tabs{display:flex;overflow-x:auto;scrollbar-width:thin;scrollbar-color:#526376 #202936;background:#202936;padding:5px 10px;margin:8px 0 0}
+#tabs button{flex:none;border:none;border-radius:0;transform:skewX(-20deg);border-right:1px solid #48596d;background:#202936;color:#dce6ef;padding:5px 16px;font-size:13px}
+#tabs button span{display:block;transform:skewX(20deg)}
+#tabs button[aria-selected=true]{background:#465467;font-weight:700;color:white}
+#tabs button:hover{background:#37485c}
+#tabs button:focus-visible{outline:2px solid var(--ml);outline-offset:-2px}
+#swatch{display:inline-block;width:16px;height:16px;border:1px solid #8795a3;border-radius:3px;background:linear-gradient(135deg,#000 50%,white 50%)}
+aside{margin:12px 0;justify-content:space-between}
+#note{background:#1b2936;border-left:3px solid var(--ml);padding:12px 16px;margin-top:14px}
+table{width:100%;border-collapse:collapse;font-size:14px;text-align:right;white-space:nowrap}
+th{color:#afc1d1;font-weight:500}td,th{padding:9px 10px;border-bottom:1px solid #283847}
+tr>*:first-child{text-align:left}
+tbody tr{cursor:pointer}tbody tr:hover,tr.active{background:#1e3040}
+td:first-child button{padding:0;border:0;background:transparent;text-align:left}
+td i{width:clamp(42px,9vw,140px);display:inline-block;height:6px;background:#293a49;margin-right:12px;vertical-align:middle;border-radius:5px;overflow:hidden}
+td i b{display:block;height:100%;background:currentColor}
+td em{font-style:normal;display:inline-block;min-width:66px}details{margin:20px 0;padding:14px 0;border-block:1px solid var(--line)}
+details p{margin:10px 0;max-width:1060px}
+summary{cursor:pointer;color:#dae6ef;font-weight:600}summary:before{content:'+'}details[open] summary:before{content:'−'}
+@media(max-width:780px){section{grid-template-columns:1fr}#info{flex-basis:100%}.stats{gap:16px}.stats b{font-size:19px}main{padding-top:12px}}
+</style>
+<main>
+<header><div><div class="logo">DWGQL</div><h1>Rendering comparison</h1></div><div class="stats" id="summary"></div></header>
+<nav><button id="back" aria-label="Previous drawing">←</button><select id="pick" aria-label="Drawing"></select><button id="next" aria-label="Next drawing">→</button><span id="info" class="muted"></span>
+<span id="swatch"></span><select id="bg" aria-label="Drawing background"><option value="">Original</option><option value="FFFFFF">White</option><option value="FFFFF5">Cream</option><option value="211E30">Deep</option><option value="C8C8C8">Grey</option><option value="000000">OLED Black</option></select><button id="fit">Reset views</button></nav>
+<section>
+<article><div class="bar"><strong class="ml">MLightCAD + LibreDWG</strong><b id="time0"></b></div><div class="view"><img alt="MLightCAD capture"><span></span></div></article>
+<article><div class="bar"><strong class="cad">CADImport</strong><b id="time1"></b></div><div class="view"><img alt="CADImport capture"><span></span></div></article>
+</section>
+<div id="tabs" role="tablist" aria-label="Drawing layouts"></div>
+<aside><span>Scroll to zoom · Drag to pan · Double-click to reset · Arrow keys to switch drawings</span><span id="tabHint">Same layout · Independent framing</span></aside>
+<p id="note"></p>
+<h2>Time to render</h2>
+<p id="paired" class="muted"></p>
+<div style="overflow-x:auto"><table><thead><tr><th>Drawing</th><th>MiB</th><th>Layout</th><th class="ml">MLightCAD</th><th class="cad">CADImport</th><th>Quicker</th></tr></thead><tbody id="rows"></tbody></table></div>
+<details open><summary>How to read these results</summary>
+<p>The original benchmark images and timings are preserved. Other tabs show additional untimed captures. The offline color selector adjusts neutral pixels and the Drafting background in these images for contrast and can also change fills. Choose Original to see unmodified pixels. In the plugin the drawing engines apply the background directly.</p>
+<p>Each row uses identical DWG bytes, checked with SHA-256. The captures show each engine’s own framing and background. Compare geometry, hatches and lettering visually. A nonblank image can still omit objects. There is no independent plot reference or numerical accuracy score.</p>
+<p>MLightCAD time starts at viewer launch and ends at its interactive ready signal, before the PNG capture. The WebView2 environment can stay warm between drawings. CADImport time includes launching a separate process, loading the installed QuickLook plugin, drawing the selected layout and returning a PNG. These are preview workflows with different endpoints. The saved thumbnail and the wait for a manual click are excluded.</p>
+<p id="method"></p>
+<p>Separate MLightCAD retries are marked above the images and excluded from speed comparisons. Timing varies with caching, CPU load and memory. Failed or blank views are excluded from paired medians and wins. All images are embedded locally. This report contains private drawing previews.</p>
+</details>
+<footer>DWGQL · Local comparison · Select any table row to inspect that drawing.</footer>
+</main>
+<script>
+const data=/*DATA*/[];
+const get=id=>document.getElementById(id),pick=get('pick'),views=[...document.querySelectorAll('.view')];
+const sec=ms=>(ms/1000).toFixed(2)+' s', size=r=>(r.bytes/1048576).toFixed(2);
+const paired=data.filter(pair=>pair.every(r=>(r.batch||r).ok)),wins=i=>paired.filter(pair=>pair[i].ms<pair[1-i].ms).length;
+function median(i){const a=paired.map(pair=>pair[i].ms).sort((a,b)=>a-b);return a.length?sec((a[Math.floor(a.length/2)]+a[Math.floor((a.length-1)/2)])/2):'—'}
+function stat(value,label,color=''){const el=document.createElement('div'),num=document.createElement('b'),cap=document.createElement('small');num.className=color;num.textContent=value;cap.textContent=label;el.append(num,cap);get('summary').append(el)}
+stat(data.length,'DWG files');stat(paired.length,'Batch pairs');stat(median(0),'MLightCAD median','ml');stat(median(1),'CADImport median','cad');
+get('paired').textContent='MLightCAD was quicker on '+wins(0)+' drawings and CADImport on '+wins(1)+' of '+paired.length+' pairs. Select a row to compare the views.';
+get('method').textContent='DWGQL builds tested with MLightCAD · '+[...new Set(data.map(([a])=>a.version))].join(', ')+'  /  Installed CADImport · '+[...new Set(data.map(([,b])=>b.version).filter(Boolean))].join(', ')+'. The two preview engines may use different frame sizes.';
+const max=Math.max(...data.flat().map(d=>(d.batch||d).ms));
+data.forEach(([capture,b],i)=>{
+ const a=capture.batch||capture;
+ pick.add(new Option(a.name+'.dwg',i));
+ const row=get('rows').insertRow(),btn=document.createElement('button');btn.textContent=a.name;
+ row.insertCell().append(btn);row.insertCell().textContent=size(a);row.insertCell().textContent=a.layout;
+ [a,b].forEach((r,j)=>{const cell=row.insertCell(),track=document.createElement('i'),fill=document.createElement('b'),label=document.createElement('em');cell.className=j?'cad':'ml';fill.style.width=(100*r.ms/max)+'%';track.append(fill);label.textContent=r.ok?sec(r.ms):r.blank?'Blank':'Failed';cell.append(track,label);cell.title=r.status||'Snapshot'});
+ row.insertCell().textContent=a.ok&&b.ok?(a.ms===b.ms?'Tie':a.ms<b.ms?'MLightCAD':'CADImport'):'—';
+ row.onclick=()=>{choose(i);window.scrollTo(0,0)};
+});
+views.forEach(v=>{
+ const im=v.querySelector('img');let z,x,y,p;
+ const paint=()=>im.style.transform='translate('+x+'px,'+y+'px) scale('+z+')';
+ v.reset=()=>{z=1;x=y=0;paint()};
+ v.onwheel=e=>{e.preventDefault();const bb=v.getBoundingClientRect(),xx=e.clientX-bb.left,yy=e.clientY-bb.top;
+ const next=Math.max(1,Math.min(24,z*(e.deltaY<0?1.3:1/1.3)));if(next===1)return v.reset();x=xx-(xx-x)*next/z;y=yy-(yy-y)*next/z;z=next;paint()};
+ v.onpointerdown=e=>{v.setPointerCapture(e.pointerId);p=[e.clientX-x,e.clientY-y]};
+ v.onpointermove=e=>{if(p){x=e.clientX-p[0];y=e.clientY-p[1];paint()}};
+ v.onlostpointercapture=()=>p=null;v.ondblclick=v.reset;
+});
+const tabs=get('tabs'),bg=get('bg');
+let selectedLayout;
+function repaint(v){
+ const im=v.querySelector('img'),src=v.original;
+ if(!src){im.removeAttribute('src');return}
+ if(!bg.value){im.src=src;return}
+ const tone=parseInt(bg.value,16),rgb=[tone>>16,(tone>>8)&255,tone&255];
+ const source=new Image();
+ const value=bg.value;
+ source.onload=()=>{
+  if(src!==v.original||bg.value!==value)return;
+  const c=document.createElement('canvas');c.width=source.width;c.height=source.height;
+  const g=c.getContext('2d');g.drawImage(source,0,0);
+  const bitmap=g.getImageData(0,0,c.width,c.height),p=bitmap.data;
+  const white=p[0]>127,ink=rgb[0]>127?0:255;
+  for(let k=0;k<p.length;k+=4){
+   if(p[k]===33&&p[k+1]===40&&p[k+2]===48){p.set(rgb,k);continue}
+   if(p[k]!==p[k+1]||p[k]!==p[k+2])continue;
+   const alpha=white?1-p[k]/255:p[k]/255;
+   for(let j=0;j<3;j++)p[k+j]=Math.round(rgb[j]*(1-alpha)+ink*alpha);
+  }
+  g.putImageData(bitmap,0,0);im.src=c.toDataURL();
+ };
+ source.src=src;
+}
+bg.onchange=()=>{
+ get('swatch').style.background=bg.value?'#'+bg.value:'';
+ views.forEach(repaint);
+ get('tabHint').textContent=bg.value?'Recolored snapshots · Original restores all pixels':'Same layout · Independent framing';
+};
+function choose(i,layout=null){
+ i=(i+data.length)%data.length;pick.selectedIndex=i;
+ const [a,b]=data[i];
+ const names=[...new Set(['Model',...Object.keys(a.views||{}),...Object.keys(b.views||{}),a.layout])];
+ selectedLayout=layout||a.layout;
+ if(!layout){
+  tabs.replaceChildren();
+  names.forEach(name=>{
+   const tab=document.createElement('button'),text=document.createElement('span');text.textContent=name;
+   tab.append(text);tab.setAttribute('role','tab');tab.onclick=()=>choose(i,name);tabs.append(tab);
+  });
+ }
+ [...tabs.children].forEach(t=>{
+  const current=t.textContent===selectedLayout;
+  t.setAttribute('aria-selected',current);t.tabIndex=current?0:-1;
+  if(current)t.scrollIntoView({block:'nearest',inline:'nearest'});
+ });
+ get('info').textContent=(i+1)+' / '+data.length+'   ·   '+size(a)+' MiB   ·   '+selectedLayout;
+ data[i].forEach((r,j)=>{
+  const original=r.layout===selectedLayout;
+  const view=original?r:r.views?.[selectedLayout];
+  const v=views[j],im=v.querySelector('img');v.reset();im.style.visibility=view?.image?'visible':'hidden';
+  v.original=view?.image;repaint(v);
+  if(!original){
+   v.querySelector('span').textContent=view?.status||(view?.image?'':'Layout unavailable in this capture');
+   get('time'+j).textContent=view?.image?'Layout preview':'Unavailable';
+   return;
+  }
+  v.querySelector('span').textContent=r.ok||r.prior?'':r.status;
+  get('time'+j).textContent=r.prior?'Earlier capture · '+sec(r.prior.ms):(r.batch?'Retry · ':'')+sec(r.ms)+(r.ok?'':' · '+(r.blank?'Blank':'Failed'));
+ });
+ [...get('rows').rows].forEach((r,k)=>r.classList.toggle('active',i===k));
+ get('note').textContent=selectedLayout!==a.layout?'Additional layout · '+selectedLayout+'. The timing table is for '+a.layout+'.':
+  a.prior?'MLightCAD timed out in the batch. The retry hit the memory guard after '+sec(a.ms)+'. For visual comparison, the left image comes from an earlier successful run. It is excluded from timing statistics.':
+  a.batch?'MLightCAD batch run · '+sec(a.batch.ms)+' · '+a.batch.status+' The left pane shows a separate attempt in a fresh host. Only the batch run appears in the table.':
+  b.blank?'CADImport produced a completely black image on this layout. This run is excluded from speed comparisons.':
+  !a.ok||!b.ok?'One engine did not return a usable preview.':'Compare the linework at similar zoom levels. The two engines choose their own drawing extents.';
+}
+pick.onchange=()=>choose(pick.selectedIndex);get('back').onclick=()=>choose(pick.selectedIndex-1);get('next').onclick=()=>choose(pick.selectedIndex+1);
+get('fit').onclick=()=>views.forEach(v=>v.reset());
+document.onkeydown=e=>{
+ if(e.target.tagName==='SELECT')return;
+ const step=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0;
+ if(!step)return;
+ if(tabs.contains(e.target)){
+  const next=tabs.children[([...tabs.children].indexOf(e.target)+step+tabs.children.length)%tabs.children.length];
+  next.click();next.focus();return;
+ }
+ get(step===1?'next':'back').click();
+};
+choose(0);
+</script>
+</html>

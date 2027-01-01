@@ -6,6 +6,21 @@ Preview a DWG in Windows File Explorer with **Space**. DWGQL adds a read-only dr
 
 [Download the Windows plugin](https://github.com/alazycomputer/DWGQL/releases/latest) · [Try the interactive floor plan](https://alazycomputer.github.io/DWGQL/) · [Report an issue](https://github.com/alazycomputer/DWGQL/issues)
 
+## Work from another computer
+
+The source on `main` includes the 0.6.0 viewer, the WPF host, the CADImport adapter, the website and tests. Releases may lag behind the source.
+
+Open `alazycomputer/DWGQL` in a GitHub-connected Codex environment, or clone it locally. [AGENTS.md](AGENTS.md) maps the source and verification steps. No previous PC, sibling repository, local drawing or AutoCAD installation is needed for development.
+
+```sh
+git clone https://github.com/alazycomputer/DWGQL.git
+cd DWGQL
+npm ci --ignore-scripts --no-audit --no-fund
+npm run check
+```
+
+Use Node.js 24. If Codex has already checked out the repository, start at the npm commands. These tests and the viewer build run on Linux, macOS and Windows. The [Windows build workflow](.github/workflows/build.yml) runs on pushes to main and pull requests. Full plugin packaging and live preview checks require Windows. The first build needs network access to download dependencies.
+
 ## Install
 
 1. Install QuickLook for Windows. DWGQL requires .NET Framework 4.8 and the [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/).
@@ -14,15 +29,30 @@ Preview a DWG in Windows File Explorer with **Space**. DWGQL adds a read-only dr
 
 ## Inspect a drawing
 
+DWGQL 0.6 uses four ribbon tabs. **Home** groups navigation, layers, measurement and display tools. **View** adds zoom controls and the navigation bar toggle. **Inspect** puts measurement and layers first. **Drawing** shows file information and engine details. Double-click a tab to minimize the ribbon, or use the chevron at the right.
+
+The preview supports a limited set of read-only commands. Click the command line and press Enter after typing an alias. Use the menu at the left of the line to browse commands. Press Up for the last command.
+
+| Shortcut | Action |
+|---|---|
+| LA / LAYISO / LAYUNISO | Open Layers, isolate a layer, or restore original visibility |
+| DI / P | Distance or Pan |
+| Z / ZE / ZF / ZP | Zoom Window, Extents, Fit or Previous |
+| ZI / ZO | Zoom in or out |
+| LW / F7 | Toggle lineweights or the planar display grid |
+| Ctrl+9 / Ctrl+0 | Toggle command line or Clean Screen |
+
+### Ribbon and canvas
+
 | Tool | Action |
 | --- | --- |
 | Zoom Fit / Extents | Frame the main drawing with Home. Use Shift+Home for all geometry. |
 | Window / Pan | Drag a box around a detail, or drag the canvas. Wheel zoom and middle-button pan are also available in the interactive view. |
-| Layers | Filter by name, click to show or hide, Shift-click to isolate, or use the target icon to zoom to a layer. Restore returns to the original visibility. |
+| Layers | Filter by name or visibility, click a bulb to show or hide, Shift-click to isolate, or use the magnifier to zoom to a layer. Restore returns to the original visibility. |
 | Distance | Pick two points for an approximate 2D distance and X/Y differences in current drawing units. Click again to restart. There is no object snapping or paper viewport scale correction. |
 | Lineweight | Toggle display of authored lineweights. |
-| Canvas | Choose White, Cream, Deep, Grey or OLED Black for this session. Saved thumbnails retain their original colors. |
-| Layouts | Switch between Model and available sheets along the bottom. Scroll over a long row of tabs. |
+| Canvas | Choose Drafting (default), White, Cream, Deep, Grey or OLED Black for this session. Saved thumbnails retain their original colors. |
+| Layouts | Switch between Model and available sheets along the bottom. Use the arrows, scroll over long rows or click the viewport label to list sheets. Returning to a tab preserves its camera. |
 | Clean Screen | Use the upper right button or Ctrl+0 to collapse the ribbon and status area. |
 | Saved | Switch between the stored thumbnail and the live view. |
 | Escape | Leave the active inspection tool. With no tool active, Escape or Space in the viewer requests that QuickLook close. |
@@ -31,7 +61,11 @@ All layer and display changes stay in the preview. The website uses a separate i
 
 ## Rendering and limits
 
-MLightCAD and LibreDWG run locally in WebView2. A bounded read looks for the DWG's embedded PNG while the interactive view loads. Saved images can be stale or missing. Files over 16 MiB require **Load drawing**. Above 64 MiB only the saved preview is attempted. Initial render timeouts are 60 seconds for automatic loads and 90 seconds for larger drawings. A sampled memory guard can stop complex renders. Use Stop to cancel.
+MLightCAD and LibreDWG run locally in WebView2. A bounded read looks for the DWG's embedded PNG while the interactive view loads. Saved images can be stale or missing. Files over 16 MiB require **Load drawing**. Above 64 MiB only the saved preview is attempted. MLightCAD allows 60 seconds for automatic loads and 150 seconds for larger drawings. CADImport snapshots time out after 90 seconds. Use Stop to cancel.
+
+Large drawings transfer ownership of the input buffer to the decoder and move symbol definitions from the parser to the viewer in batches. Automatic previews retain a 2,800 MiB memory guard. For files above 16 MiB on 64-bit hosts, each engine can use additional memory up to 6 GiB depending on available physical memory and commit headroom. The guard samples renderer growth or snapshot process memory. It stops an extended load above 2,800 MiB if available headroom falls below 2 GiB. Compare can run both engines at once.
+
+Rotated paper viewports use the DWG view twist. For drawings whose white masks obscure linework, DWGQL initially hides dedicated white mask layers containing only solid ByLayer hatches when the matching base layer is visible. Use **Layers → Restore** to return to the drawing’s original visibility, including any intended masking. This affects only the preview.
 
 The default engine does not resolve external drawings. Proxy objects, fonts, hatches, leaders, paper-space viewports and other entities may be missing or approximated. A warning cannot detect every omission. Check measurements and plotted output in the original CAD application.
 
@@ -43,7 +77,7 @@ The optional helper checks the installed wrapper's hash before loading it. This 
 
 ## Build and test
 
-Use 64-bit Windows with PowerShell 7, a current .NET SDK, .NET Framework 4.8 and Node.js with npm.
+Use 64-bit Windows with PowerShell 7, the .NET SDK (tested with 11), .NET Framework 4.8 and Node.js 24 with npm.
 
 ```powershell
 npm.cmd ci --ignore-scripts --no-audit --no-fund
@@ -52,7 +86,11 @@ npm.cmd ci --ignore-scripts --no-audit --no-fund
 
 The build fetches the pinned [QuickLook.Common reference](lib/README.md) if absent, verifies the downloaded hash, and writes the plugin under `dist/`. QuickLook supplies the runtime copy. The packaging script checks versions, native loaders, viewer assets and archive contents. It does not install anything into QuickLook.
 
-These Windows PowerShell STA checks use your own trusted files. Pick a drawing with visible layers for the inspection tests. Add `-Compare -Palette` to the smoke test if the supported optional plugin is installed.
+Run `node --test tests/fills.test.js tests/viewport-worker.test.js` for the white mask and viewport regression checks.
+
+See [local comparison tools](tests/benchmark/README.md) for optional batch measurements and report generation.
+
+These Windows PowerShell STA checks use your own trusted files. Pick a drawing with visible layers for the inspection tests. Add `-Compare -Palette` to the smoke test if the supported optional plugin is installed. Use `-AllLayouts` to inspect every sheet, `-LoadLarge` for an explicit large-file load or `-CadOnly` for an independent snapshot.
 
 ```powershell
 powershell.exe -NoProfile -STA -File tests/smoke.ps1 -DrawingRoot C:\Drawings -Names Plan -Controls

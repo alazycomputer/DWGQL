@@ -12,7 +12,7 @@ namespace QuickLook.Plugin.DWGQL
 {
     internal sealed partial class DwgPreview
     {
-        private readonly StackPanel ribbon=new StackPanel {Background=ColorBrush("#303A49"),Orientation=Orientation.Horizontal};
+        private readonly StackPanel ribbon=new StackPanel {Background=ColorBrush("#3B4553"),Orientation=Orientation.Horizontal};
         private readonly TextBlock metrics=Label("",11,"#B2C2D6");
         private readonly TextBlock modeLabel=Label("MLightCAD",12,"#CBD8E9");
         private readonly StackPanel inspect=new StackPanel{Orientation=Orientation.Horizontal};
@@ -21,9 +21,6 @@ namespace QuickLook.Plugin.DWGQL
         private bool clean;
         private static TextBlock Label(string text,double size,string color) =>
             new TextBlock {Text=text,FontSize=size,Foreground=ColorBrush(color),VerticalAlignment=VerticalAlignment.Center};
-        private static Shape Stroke(string data,string color) => new Shape {
-            Data=Geometry.Parse(data), Stroke=ColorBrush(color),StrokeThickness=1.55,
-            StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round,StrokeLineJoin=PenLineJoin.Round };
         private static Viewbox Logo()
         {
             var doc=new XmlDocument {XmlResolver=null};
@@ -31,47 +28,203 @@ namespace QuickLook.Plugin.DWGQL
             var surface=new Canvas{Width=96,Height=96};
             foreach(XmlElement element in doc.GetElementsByTagName("path"))
                 surface.Children.Add(new Shape{Data=Geometry.Parse(element.GetAttribute("d")),Fill=ColorBrush(element.GetAttribute("fill"))});
-            return new Viewbox{Width=28,Height=28,Child=surface,Margin=new Thickness(10,0,6,0)};
+            return new Viewbox{Width=24,Height=24,Child=surface,Margin=new Thickness(8,0,5,0)};
         }
-        // Two-tone drafting symbols, kept in device-independent units at any Windows scale.
-        private static Viewbox Symbol(string name)
+        // Original drafting glyphs share a 32-unit artboard. Freeze the drawings
+        // so compact controls and large ribbon buttons can reuse the same vectors.
+        private static readonly System.Collections.Generic.Dictionary<string,DrawingImage> IconArt =
+            new System.Collections.Generic.Dictionary<string,DrawingImage>();
+        private static Viewbox Symbol(string name,double size=28)
         {
-            string line,accent,color="#6ECAFF";
-            switch(name){
-                case "fit": line="M3 10V4H9 M17 4H23V10 M23 16V22H17 M9 22H3V16";accent="M8 8H18V18H8Z M13 6V20 M6 13H20";break;
-                case "all": line="M3 6V3H23V23H3V20 M3 10V16";accent="M6 8L11 5L20 8V18L13 21L6 17Z M6 8L13 12L20 8 M13 12V21";break;
-                case "window": line="M16 10A6.5 6.5 0 1 1 3 10A6.5 6.5 0 1 1 16 10 M14 15L23 24";accent="M7 7H12V13H7Z M19 4H23V9 M4 19V23H9";break;
-                case "pan": line="M8 14V6Q10 3 12 6V12V3Q14 0 16 3V12V5Q18 3 20 5V13V8Q23 6 23 9V16L20 23H10L3 14Q2 11 5 11L8 14";accent="M11 19H19 M13 16H18";break;
-                case "layers": line="M2 13L13 19L24 13 M2 18L13 24L24 18";accent="M2 8L13 2L24 8L13 14Z";break;
-                case "measure": line="M2 18L18 2 M8 24L24 8 M6 20L20 6";accent="M6 14V20H12 M14 6H20V12";color="#FFC669";break;
-                case "weight": line="M3 5H23 M3 11H23V12H3Z";accent="M3 18H23V21H3Z M3 19.5H23";break;
-                case "saved": line="M3 4H23V22H3Z M3 17L10 10L17 17 M14 14L17 11L23 17";accent="M17 7H19V9H17Z M5 19H21";break;
-                case "focus": line="M3 10V4H9 M17 4H23V10 M23 16V22H17 M9 22H3V16";accent="M10 13H16 M13 10V16";break;
-                case "stop": line="M13 2A11 11 0 1 1 12.99 2";accent="M9 9H17V17H9Z";color="#FCA38C";break;
-                default: line="M2 6H10L13 9H24L21 22H3Z";accent="M9 14H17 M13 10V18";break;
+            DrawingImage art;
+            lock(IconArt){
+                if(!IconArt.TryGetValue(name,out art))IconArt[name]=art=DrawSymbol(name);
             }
-            var c=new Canvas {Width=26,Height=26};
-            c.Children.Add(Stroke(line,"#E2ECF7"));c.Children.Add(Stroke(accent,color));
-            return new Viewbox{Width=23,Height=23,Child=c};
+            return new Viewbox{Width=size,Height=size,Child=new Image{Width=32,Height=32,Source=art}};
+        }
+        private static DrawingImage DrawSymbol(string name)
+        {
+            const string white="#F1F5F9",silver="#CAD4DD",muted="#93A6B8",dark="#253343",
+                         blue="#58B6FF",pale="#97DBFF",slate="#3D6585",gold="#FFCD61",
+                         green="#8BD989",coral="#FF8C85";
+            var drawing=new DrawingGroup();
+            using(var dc=drawing.Open()){
+                dc.DrawRectangle(Brushes.Transparent,null,new Rect(0,0,32,32));
+                void Fill(string color,string path) =>
+                    dc.DrawGeometry(ColorBrush(color),null,Geometry.Parse(path));
+                void Line(string color,string path,double width=2){
+                    var pen=new Pen(ColorBrush(color),width){
+                        StartLineCap=PenLineCap.Square,EndLineCap=PenLineCap.Square,LineJoin=PenLineJoin.Round};
+                    dc.DrawGeometry(null,pen,Geometry.Parse(path));
+                }
+                void Disc(string color,double x,double y,double radius) =>
+                    dc.DrawEllipse(ColorBrush(color),null,new Point(x,y),radius,radius);
+                void Lens(){
+                    Line(dark,"M19 19L28 28",6);
+                    Line(muted,"M19 19L28 28",4);
+                    Line(white,"M21 19L29 27",1.5);
+                    Disc(silver,12,12,11);
+                    Disc(dark,12,12,9);
+                }
+                switch(name){
+                    case "fit":
+                        Line(silver,"M2 10V3H10 M22 3H30V10 M30 22V29H22 M10 29H2V22");
+                        Fill(slate,"M6 9H26V23H6Z");
+                        Line(blue,"M6 9H26V23H6Z");
+                        Line(pale,"M10 19V14H15V19 M15 14L19 12L23 14V19H17",1.5);
+                        break;
+                    case "all":
+                        Lens();
+                        Line(blue,"M6 10V6H10 M14 6H18V10 M18 14V18H14 M10 18H6V14");
+                        Fill(pale,"M9 10H15V14H9Z");
+                        break;
+                    case "in":
+                    case "out":
+                        Lens();
+                        Line(pale,"M7 12H17",2.5);
+                        if(name=="in")Line(pale,"M12 7V17",2.5);
+                        break;
+                    case "window":
+                        Lens();
+                        Fill(slate,"M6 8H18V16H6Z");
+                        Line(blue,"M6 8H18V16H6Z",1.6);
+                        Fill(white,"M4 6H8V10H4Z M16 14H20V18H16Z");
+                        break;
+                    case "previous":
+                        Lens();
+                        Line(blue,"M7 11H14Q18 11 17 15Q16 17 13 17H11",2);
+                        Fill(pale,"M5 11L11 6V16Z");
+                        break;
+                    case "pan":
+                        const string palm="M10 29V27L2 17Q1 14 4.5 14L9 17.5L7 7Q7 4 10.5 5L13 13L12 3Q13 0 16 2L18 12V4Q19 1 22 3L22.5 13L24 7Q26 4 28 7L27 21L24 27V29Z";
+                        Fill(silver,palm);
+                        Line(white,palm,1.5);
+                        Line(muted,"M10 18L14 21 M13 14L12 10 M18 13L17.5 10 M22.5 14V11",1.5);
+                        Fill(muted,"M13 26H23L26 20L24 28H13Z");
+                        break;
+                    case "layers":
+                    case "restore":
+                        Fill(muted,"M1 21L4 19L16 25L28 19L31 21L16 29Z");
+                        Fill(silver,"M1 15L4 13L16 19L28 13L31 15L16 23Z");
+                        Fill(slate,"M2 9L16 2L30 9L16 16Z");
+                        Line(pale,"M2 9L16 2L30 9L16 16Z",1.8);
+                        if(name=="restore"){
+                            Disc(dark,23,23,9.5);
+                            Line(green,"M18 20A6 6 0 1 1 18 26",2.5);
+                            Fill(green,"M15 15L23 22H15Z");
+                        }
+                        break;
+                    case "measure":
+                        Line(silver,"M3 16L16 29 M16 3L29 16",1.8);
+                        Line(gold,"M8 21L21 8",2);
+                        Fill(gold,"M6 23L10 15L14 19Z M23 6L19 14L15 10Z");
+                        Fill(blue,"M1 14H6V19H1Z M14 1H19V6H14Z");
+                        Line(white,"M18 29L29 18 M23 24L25 26 M27 20L29 22",1.6);
+                        break;
+                    case "weight":
+                        Fill(silver,"M2 4H30V5.5H2Z M2 10H30V13H2Z");
+                        Fill(blue,"M2 17H30V21H2Z M2 24H30V30H2Z");
+                        break;
+                    case "saved":
+                        Fill(dark,"M2 5H30V27H2Z");
+                        Line(silver,"M2 5H30V27H2Z M5 8H27",1.8);
+                        Disc(gold,22,13,2.5);
+                        Fill(blue,"M5 23L13 12L18 19L21 16L27 23Z");
+                        break;
+                    case "focus":
+                        Line(silver,"M2 10V4H10 M22 4H30V10 M30 22V28H22 M10 28H2V22");
+                        Line(blue,"M6 8L12 14 M26 8L20 14 M6 24L12 18 M26 24L20 18",2.5);
+                        break;
+                    case "stop":
+                        Fill(coral,"M10 2H22L30 10V22L22 30H10L2 22V10Z");
+                        Fill(dark,"M10 10H22V22H10Z");
+                        break;
+                    case "load":
+                        Fill(gold,"M2 26V6H12L16 10H28V26Z");
+                        Fill(slate,"M2 27L6 14H31L27 27Z");
+                        Line(pale,"M2 27L6 14H31L27 27Z",1.7);
+                        Line(white,"M14 20H22 M19 17L22 20L19 23",1.7);
+                        break;
+                    case "compare":
+                        Fill(slate,"M2 6H14V26H2Z M18 6H30V26H18Z");
+                        Line(blue,"M2 6H14V26H2Z M5 11H11 M7 14V21H11",1.8);
+                        Line(green,"M18 6H30V26H18Z M21 11H27 M23 14V21H27",1.8);
+                        break;
+                    case "grid":
+                        Line(silver,"M4 4H28V28H4Z M4 12H28 M4 20H28 M12 4V28 M20 4V28",1.8);
+                        break;
+                    case "crosshair":
+                        Line(silver,"M1 16H11 M21 16H31 M16 1V11 M16 21V31");
+                        Line(pale,"M11 11H21V21H11Z");
+                        break;
+                    case "model":
+                    case "drawing":
+                        Fill(slate,"M3 9L16 2L29 9V23L16 30L3 23Z");
+                        Fill(blue,"M3 9L16 2L29 9L16 16Z");
+                        Line(silver,"M3 9L16 2L29 9V23L16 30L3 23Z M3 9L16 16L29 9 M16 16V30");
+                        break;
+                    case "sheet":
+                        Fill(silver,"M5 2H19L27 10V30H5Z");
+                        Fill(muted,"M18 2V11H27Z");
+                        Line(slate,"M9 15H23V26H9Z M16 26V22H23");
+                        break;
+                    case "info":
+                        Disc(blue,16,16,14);
+                        Disc(dark,16,16,11.5);
+                        Disc(white,16,10,2);
+                        Line(white,"M14 15H16V23 M14 23H18",2.5);
+                        break;
+                    case "color":
+                        Fill(blue,"M1 2H19V20H1Z");
+                        Fill(gold,"M13 12H31V30H13Z");
+                        Fill(green,"M13 12H19V20H13Z");
+                        break;
+                    case "coords":
+                        Line(green,"M6 25V6",2.5);
+                        Fill(green,"M2 9L6 1L10 9Z");
+                        Line(coral,"M6 25H26",2.5);
+                        Fill(coral,"M23 21L31 25L23 29Z");
+                        Line(blue,"M6 25L18 13",2.5);
+                        Fill(silver,"M3 22H9V28H3Z");
+                        break;
+                    case "collapse":
+                        Line(silver,"M5 21L16 10L27 21",3);
+                        break;
+                    case "expand":
+                        Line(silver,"M5 11L16 22L27 11",3);
+                        break;
+                    case "home":
+                        Fill(slate,"M6 14L16 5L26 14V28H6Z");
+                        Line(silver,"M6 15V28H26V15 M1.5 16L16 3L30.5 16",2.3);
+                        Fill(pale,"M13 18H19V27H13Z");
+                        break;
+                    default:
+                        Line(silver,"M3 3H29V29H3Z M9 16H23 M16 9V23",2);
+                        break;
+                }
+            }
+            var result=new DrawingImage(drawing);
+            result.Freeze();
+            return result;
         }
         private static void Caption(Button button,string symbol,string name){
             var panel=new StackPanel {Orientation=Orientation.Vertical};
-            panel.Children.Add(Symbol(symbol));
-            var label=Label(name,11.5,"#F1F5FA");label.Margin=new Thickness(0,3,0,0);
+            panel.Children.Add(Symbol(symbol,31));
+            var label=Label(name,12,"#F1F5FA");label.Margin=new Thickness(0,4,0,0);
             panel.Children.Add(label);button.Content=panel;
             System.Windows.Automation.AutomationProperties.SetName(button,name);
         }
         private static Button RibbonTool(string icon,string name,string tip,RoutedEventHandler click)
         {
             var button=Tool("",tip,click);
-            button.MinWidth=62;button.Height=54;button.Padding=new Thickness(7,3,7,3);
-            button.Margin=new Thickness(1,3,1,3);
+            button.Background=Brushes.Transparent;button.MinWidth=55;button.Height=62;button.Padding=new Thickness(6,3,6,3);
+            button.Margin=new Thickness(1,1,1,1);
             button.IsEnabledChanged+=(s,e)=>button.Opacity=button.IsEnabled?1:.42;
             Caption(button,icon,name);
             return button;
         }
         private static void Mark(Button b,bool active){
-            b.Tag=active;b.Background=ColorBrush(active?"#245D89":"#303A49");
+            b.Tag=active;b.Background=ColorBrush(active?"#336799":"#00000000");
         }
         private static Border Divider() => new Border{Width=1,Background=ColorBrush("#505D6C"),Margin=new Thickness(6,8,6,8)};
         private static ListBox Choices(string label)
@@ -85,7 +238,7 @@ namespace QuickLook.Plugin.DWGQL
             row.SetValue(StackPanel.OrientationProperty,Orientation.Horizontal);
             list.ItemsPanel=new ItemsPanelTemplate(row);
             var frame=new FrameworkElementFactory(typeof(Border));
-            frame.SetValue(Border.PaddingProperty,new Thickness(8,5,8,5));
+            frame.SetValue(Border.PaddingProperty,new Thickness(7,4,7,4));
             frame.SetValue(Border.BackgroundProperty,new TemplateBindingExtension(Control.BackgroundProperty));
             frame.SetValue(Border.BorderThicknessProperty,new Thickness(0,0,0,2));
             frame.SetValue(Border.BorderBrushProperty,new TemplateBindingExtension(Control.BorderBrushProperty));
@@ -99,65 +252,11 @@ namespace QuickLook.Plugin.DWGQL
             var hover=new Trigger{Property=IsMouseOverProperty,Value=true};
             hover.Setters.Add(new Setter(Control.BackgroundProperty,ColorBrush("#40546A")));style.Triggers.Add(hover);
             var active=new Trigger{Property=ListBoxItem.IsSelectedProperty,Value=true};
-            active.Setters.Add(new Setter(Control.BackgroundProperty,ColorBrush("#324B66")));
+            active.Setters.Add(new Setter(Control.BackgroundProperty,ColorBrush("#3E5067")));
             active.Setters.Add(new Setter(Control.BorderBrushProperty,ColorBrush("#5CB8FF")));
             active.Setters.Add(new Setter(Control.ForegroundProperty,Brushes.White));style.Triggers.Add(active);
             list.ItemContainerStyle=style;
             return list;
         }
-        private void BuildHeader(DockPanel modes){
-            modes.Background=ColorBrush("#202936");
-            var title=new DockPanel{Height=36};
-            DockPanel.SetDock(title,Dock.Top);modes.Children.Add(title);
-            title.Children.Add(Logo());
-            var brand=Label("DWGQL",14,"#FFFFFF");brand.FontWeight=FontWeights.SemiBold;
-            brand.Margin=new Thickness(0,0,9,0);title.Children.Add(brand);
-            title.Children.Add(Divider());
-            title.Children.Add(engine);
-            focus=Tool("","Clean screen · Ctrl+0",(s,e)=>Clean(!clean));
-            focus.Content=Symbol("focus");focus.MinWidth=36;focus.Margin=new Thickness(5,0,7,0);
-            DockPanel.SetDock(focus,Dock.Right);title.Children.Add(focus);
-            metrics.Margin=new Thickness(4,0,8,0);DockPanel.SetDock(metrics,Dock.Right);title.Children.Add(metrics);
-            modeLabel.Margin=new Thickness(10,0,0,0);title.Children.Add(modeLabel);
-            hint.TextTrimming=TextTrimming.CharacterEllipsis;hint.FontSize=11;
-            hint.Foreground=ColorBrush("#AEBED0");hint.Margin=new Thickness(6,0,8,0);
-            title.Children.Add(hint);
-            var surface=new ScrollViewer{Content=ribbon,HorizontalScrollBarVisibility=ScrollBarVisibility.Auto,
-                VerticalScrollBarVisibility=ScrollBarVisibility.Disabled,Background=ColorBrush("#303A49")};
-            modes.Children.Add(surface);
-            all=RibbonTool("all","Extents","Include all geometry, including distant objects",(s,e)=>Command("all"));
-            windowZoom=RibbonTool("window","Window","Drag a box to zoom into a detail",(s,e)=>Command("window"));
-            pan=RibbonTool("pan","Pan","Drag with the left button to pan · Esc to end",(s,e)=>Command("pan"));
-            layers=RibbonTool("layers","Layers","Toggle a layer · Shift-click to isolate it",(s,e)=>Command("layers"));
-            measure=RibbonTool("measure","Distance","Pick two points to estimate distance in drawing units",(s,e)=>Command("measure"));
-            weight=RibbonTool("weight","Lineweight","Toggle display of lineweights",(s,e)=>Command("weight"));
-            foreach(var b in new[]{fit,all,windowZoom,pan})inspect.Children.Add(b);
-            inspect.Children.Add(Divider());
-            foreach(var b in new[]{layers,measure,weight})inspect.Children.Add(b);
-            inspect.Children.Add(Divider());
-            inspect.Margin=new Thickness(7,0,0,0);
-            ribbon.Children.Add(inspect);
-            ribbon.Children.Add(alternate);ribbon.Children.Add(action);ribbon.Children.Add(Divider());
-            var swatches=new StackPanel{VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(4,0,4,0)};
-            swatches.Children.Add(palette);
-            var name=Label("",11,"#CEDAEA");name.HorizontalAlignment=HorizontalAlignment.Center;
-            Action update=()=>name.Text="Canvas   /   "+((ListBoxItem)palette.SelectedItem).Tag;
-            palette.SelectionChanged+=(s,e)=>{if(palette.SelectedIndex>=0)update();};update();
-            swatches.Children.Add(name);ribbon.Children.Add(swatches);
-            PreviewKeyDown+=(s,e)=>{
-                if(e.Key==Key.D0 && Keyboard.Modifiers==ModifierKeys.Control){e.Handled=true;Clean(!clean);}
-            };
-            SizeChanged+=(s,e)=>{metrics.Visibility=ActualWidth<690?Visibility.Collapsed:Visibility.Visible;};
-        }
-        private void Clean(bool value){
-            clean=value;
-            ribbon.Visibility=value?Visibility.Collapsed:Visibility.Visible;
-            if(value)Command("dismiss");
-            Mark(focus,clean);
-            UpdateControls();
-            RowDefinitions[3].MaxHeight=value?0:double.PositiveInfinity;
-            RowDefinitions[2].MaxHeight=value?0:double.PositiveInfinity;
-        }
     }
 }
-

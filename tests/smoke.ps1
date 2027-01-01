@@ -1,4 +1,4 @@
-param([string]$Names='walls',[string]$Package='dist\QuickLook.Plugin.DWGQL_v0.4.0.qlplugin',[string]$DrawingRoot='..\DWG-Benchmark\inputs',[switch]$Controls,[switch]$LoadLarge,[switch]$Compare,[switch]$Palette)
+param([string]$Names='sample',[string]$Package='dist\QuickLook.Plugin.DWGQL_v0.6.0.qlplugin',[string]$DrawingRoot='tests\inputs',[switch]$Controls,[switch]$LoadLarge,[switch]$Compare,[switch]$Palette,[switch]$AllLayouts,[switch]$CadOnly)
 $ErrorActionPreference='Stop'
 Set-Location (Join-Path $PSScriptRoot '..')
 Add-Type -AssemblyName PresentationFramework,PresentationCore,WindowsBase,System.Web.Extensions,System.IO.Compression.FileSystem
@@ -66,11 +66,27 @@ try{
   $preview=[Activator]::CreateInstance($type,@($file.PSObject.BaseObject))
   $window.Content=$preview
   try{
-   $prev='';$seen=$false;$snap=$false;$requested=$false
+   if($CadOnly){
+    $timeout=[datetime]::UtcNow.AddSeconds(10)
+    do{Pump}while(!(Field drawing) -and [datetime]::UtcNow -lt $timeout)
+    $selector=Field engine
+    if(!$selector.IsVisible){throw 'CADImport unavailable'}
+    Select-Engine 1
+    Confirm-Cad 'Model'
+    Save-Canvas (CadField image).Source "snapshot-$n"
+    continue
+   }
+   $prev='';$seen=$false;$snap=$false;$requested=$false;$peak=0;$sample=0
+   $mem=$type.GetMethod('Memory',[Reflection.BindingFlags]'Static,NonPublic')
    do{
     Pump
     $status=(Field status).Text
     $web=Field web
+    if($web -and $web.CoreWebView2 -and $clock.ElapsedMilliseconds -ge $sample){
+     $used=$mem.Invoke($null,@($web.CoreWebView2))-(Field memoryBase)
+     $peak=[math]::Max([long]$peak,[long]$used)
+     $sample=$clock.ElapsedMilliseconds+400
+    }
     if($status -ne $prev){Write-Output "$n $($clock.ElapsedMilliseconds)ms $status";$prev=$status}
     if(!$seen -and (Field drawing)){Write-Output "Header $($clock.ElapsedMilliseconds)ms PNG $([bool]((Field drawing).GetType().GetField('Bitmap',$flags).GetValue((Field drawing))))";$seen=$true}
     if($LoadLarge -and !$requested -and $status.Contains("Load on demand")){
@@ -82,12 +98,28 @@ try{
     if($Controls -and $clock.Elapsed.TotalSeconds -gt 3 -and !$snap -and $web -and $web.CoreWebView2){
       $snap=$true;Wait-AsyncOp $web.CoreWebView2.ExecuteScriptAsync('document.body.innerText.slice(-220)');Capture "loading-$n"
     }
-   }while($clock.Elapsed.TotalSeconds -lt 98)
-   if(!(Field ready)){Write-Output "NO INTERACTIVE VIEW $status";continue}
+   }while($clock.Elapsed.TotalSeconds -lt 160)
+   Write-Output ('Peak renderer growth {0:N0} MiB' -f ($peak/1MB))
+   if(!(Field ready)){if($LoadLarge){throw "NO INTERACTIVE VIEW $status"};Write-Output "NO INTERACTIVE VIEW $status";continue}
    1..5 | ForEach-Object {Pump}
    Capture "native-$n"
    $box=Field layouts
    Write-Output ("Layouts "+($box.Items -join ', '))
+   if($AllLayouts){
+    $initial=$box.SelectedIndex
+    for($i=0;$i -lt $box.Items.Count;$i++){
+     $box.SelectedIndex=$i
+     $deadline=[datetime]::UtcNow.AddSeconds(40)
+     do{Pump}while((Field status).Text.StartsWith('Changing') -and [datetime]::UtcNow -lt $deadline)
+     if(!(Field ready) -or (Field status).Text.StartsWith('Changing') -or $box.SelectedIndex -ne $i){throw "Layout $i did not load"}
+     1..6|ForEach-Object {Pump}
+     Write-Output "Tab $i $($box.SelectedItem) $((Field status).Text)"
+     Capture "layout-$n-$i"
+    }
+    $box.SelectedIndex=$initial
+    $deadline=[datetime]::UtcNow.AddSeconds(40)
+    do{Pump}while((Field status).Text.StartsWith('Changing') -and [datetime]::UtcNow -lt $deadline)
+   }
    if($Compare){
     $selector=Field engine
     if(!$selector.IsVisible){throw 'Engine selector unavailable'}

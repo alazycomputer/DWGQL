@@ -104,6 +104,7 @@ namespace QuickLook.Plugin.DWGQL
                 WorkingDirectory=Path.GetDirectoryName(Helper),CreateNoWindow=true,UseShellExecute=false,
                 RedirectStandardOutput=true,RedirectStandardError=true,StandardOutputEncoding=Encoding.UTF8}})
             {
+                var budget=RenderBudget.For(file);
                 process.Start();
                 using(token.Register(()=>{try{if(!process.HasExited)process.Kill();}catch(InvalidOperationException){}catch(System.ComponentModel.Win32Exception){}})){
                     var output=process.StandardOutput.ReadToEndAsync();
@@ -112,7 +113,7 @@ namespace QuickLook.Plugin.DWGQL
                         token.ThrowIfCancellationRequested();
                         try{
                             process.Refresh();
-                            if(process.PrivateMemorySize64>2800L*1024*1024){
+                            if(budget.Exceeded(process.PrivateMemorySize64)){
                                 process.Kill();throw new IOException("CADImport exceeded the memory limit.");
                             }
                         }catch(InvalidOperationException) when(process.HasExited){

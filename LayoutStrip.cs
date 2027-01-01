@@ -15,11 +15,11 @@ namespace QuickLook.Plugin.DWGQL
         internal LayoutStrip()
         {
             Visibility=Visibility.Collapsed;
-            Background=Ink("#202936");
+            Background=Ink("#242D38");
             BorderThickness=new Thickness(0);
-            Padding=new Thickness(10,4,10,4);
+            Padding=new Thickness(10,2,10,2);
             ScrollViewer.SetCanContentScroll(this,false);
-            ScrollViewer.SetHorizontalScrollBarVisibility(this,ScrollBarVisibility.Auto);
+            ScrollViewer.SetHorizontalScrollBarVisibility(this,ScrollBarVisibility.Hidden);
             ScrollViewer.SetVerticalScrollBarVisibility(this,ScrollBarVisibility.Disabled);
             var panel=new FrameworkElementFactory(typeof(StackPanel));
             panel.SetValue(StackPanel.OrientationProperty,Orientation.Horizontal);
@@ -36,21 +36,21 @@ namespace QuickLook.Plugin.DWGQL
             var label=new FrameworkElementFactory(typeof(ContentPresenter));
             label.SetValue(VerticalAlignmentProperty,VerticalAlignment.Center);
             label.SetValue(HorizontalAlignmentProperty,HorizontalAlignment.Center);
-            label.SetValue(MarginProperty,new Thickness(17,0,17,0));
+            label.SetValue(MarginProperty,new Thickness(14,0,14,0));
             layer.AppendChild(label);
             var style=new Style(typeof(ListBoxItem));
             style.Setters.Add(new Setter(TemplateProperty,new ControlTemplate(typeof(ListBoxItem)){VisualTree=layer}));
-            style.Setters.Add(new Setter(HeightProperty,28d));
+            style.Setters.Add(new Setter(HeightProperty,25d));
             style.Setters.Add(new Setter(CursorProperty,Cursors.Hand));
             style.Setters.Add(new Setter(FontSizeProperty,12d));
             style.Setters.Add(new Setter(ForegroundProperty,Ink("#DBE5F1")));
-            style.Setters.Add(new Setter(BackgroundProperty,Ink("#202936")));
+            style.Setters.Add(new Setter(BackgroundProperty,Ink("#242D38")));
             var hover=new Trigger{Property=IsMouseOverProperty,Value=true};
             hover.Setters.Add(new Setter(BackgroundProperty,Ink("#324357")));
             style.Triggers.Add(hover);
             var active=new Trigger{Property=ListBoxItem.IsSelectedProperty,Value=true};
             active.Setters.Add(new Setter(FontWeightProperty,FontWeights.Bold));
-            active.Setters.Add(new Setter(BackgroundProperty,Ink("#465467")));
+            active.Setters.Add(new Setter(BackgroundProperty,Ink("#45566A")));
             active.Setters.Add(new Setter(ForegroundProperty,Brushes.White));
             style.Triggers.Add(active);
             ItemContainerStyle=style;

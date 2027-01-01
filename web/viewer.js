@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import {AcApDocManager,acapSetCommandLineVisible} from '@mlightcad/cad-simple-viewer';
 import {adjustedLeaders} from './short-leaders.js';
+import {adjustFills} from './fills.js';
 import {inspection} from './inspect.js';
-let inspect=()=>{};
+import {navigation} from './navigation.js';
+let inspect=()=>{},navigate=()=>{};
 import {AcDbDatabaseConverterManager,AcDbFileType,AcDbViewport} from '@mlightcad/data-model';
-import {AcDbLibreDwgConverter} from '@mlightcad/libredwg-converter';
+import {MemoryDwgConverter} from './memory.js';
 
 const args = new URLSearchParams(location.search);
 const root = 'https://input.dwgql.local/'+args.get('id')+'/';
@@ -12,13 +14,19 @@ const send = (type,fields={})=>window.chrome.webview.postMessage({type,...fields
 const cover=document.getElementById('cover');
 const worker=location.origin+'/libredwg-parser-worker.js';
 let manager, ready=false, savedLayout, lastFailures=0, xrefs=0, revision=0;
+const framed=new Set();
+let fitting;
 let canvasRgb=args.get('bg');
 function applyCanvas(){
  // MLightCAD reapplies its model/paper defaults on every space change.
- if(/^[0-9a-f]{6}$/i.test(canvasRgb))manager.curView.backgroundColor=parseInt(canvasRgb,16);
+ if(/^[0-9a-f]{6}$/i.test(canvasRgb)){
+  manager.curView.backgroundColor=parseInt(canvasRgb,16);
+  document.body.style.backgroundColor='#'+canvasRgb;
+ }
 }
 const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
 const sendError=error=>send('failure',{message:String(error?.message||error).slice(0,160)});
+const viewWarning=()=>send('warning',{message:'Could not apply this view. Try Model or Fit.'});
 if(args.has('png')){
  const im=new Image();
  im.alt='Saved drawing preview';
@@ -33,25 +41,41 @@ function info(){
 }
 async function fit(smart){
  const v=manager.curView;
- if(smart) await v.zoomToSmartExtents(8000);
- else v.zoomToFitDrawing(8000);
+ // Smart extents may yield between batches. Finish on the original camera
+ // before another layout takes over, including a toolbar or keyboard fit.
+ const request=revision;
+ while(fitting)await fitting.catch(()=>{});
+ if(request!==revision)return;
+ const current=smart?v.zoomToSmartExtents(8000):
+  new Promise(done=>v.zoomToFitDrawing(8000,undefined,done));
+ fitting=current;
+ try{await current}finally{if(fitting===current)fitting=null}
 }
 async function changeLayout(name,notify=true){
- const request=++revision;
  const db=manager.curDocument.database;
  if(!info().layouts.includes(name))return;
+ const request=++revision;
+ while(fitting)await fitting.catch(()=>{});
+ if(request!==revision)return;
+ const v=manager.curView;
  db.ctab=name;
  manager.setActiveLayout();
- manager.curView.ensureLayoutEntitiesLoaded(db.currentSpaceId,{forceIfEmpty:true});
- await frame();
- const ok=await manager.curView.waitUntilIdle(15000);
- if(request!==revision)return;
- if(name==='Model')await fit(true);else await fit(false);
- if(request!==revision)return;
+ v.ensureLayoutEntitiesLoaded(db.currentSpaceId,{forceIfEmpty:true});
+ navigate('layout');
  applyCanvas();
  await frame();
- const state=info();
  if(request!==revision)return;
+ // Each layout owns its own camera. Frame once, then preserve the user's
+ // last pan and zoom when comparing sheets or returning to model space.
+ const revisit=framed.has(db.currentSpaceId);
+ const ok=(revisit&&!v.isProcessingEntities)||await v.waitUntilIdle(15000);
+ if(request!==revision)return;
+ if(!revisit)await fit(name==='Model');
+ if(request!==revision)return;
+ await frame();
+ if(request!==revision)return;
+ const state=info();
+ if(ok&&!state.empty)framed.add(db.currentSpaceId);
  if(notify)send('layout',{...state,partial:!ok||state.failures>lastFailures});
  lastFailures=state.failures;
 }
@@ -59,16 +83,19 @@ window.chrome.webview.addEventListener('message',async({data})=>{
  if(!ready)return;
  try{
   inspect(data.action);
+  if(data.action!=='layout')navigate(data.action);
   if(data.action==='fit')await fit(true);
   if(data.action==='all')await fit(false);
   if(data.action==='layout')await changeLayout(data.name);
   if(data.action==='background'){canvasRgb=data.name;applyCanvas()}
- }catch{send('warning',{message:'Could not apply this view. Try Model or Fit.'})}
+ }catch{viewWarning()}
 });
 addEventListener('keydown',e=>{
- if(e.target.tagName==='INPUT'||(e.key==='Escape'&&document.querySelector('#layers:not([hidden]),#picker:not([hidden]),#navigation:not([hidden])')))return;
+ if(e.target.isContentEditable||e.target.closest?.('input,textarea,select,#layers')||
+   (e.code==='Space'&&e.target.closest?.('button,[role="button"]'))||
+   (e.key==='Escape'&&document.querySelector('#layers:not([hidden]),#picker:not([hidden]),#navigation:not([hidden])')))return;
  if(e.key==='Escape'||e.code==='Space'){e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)send('close')}
- if(e.key==='Home'&&ready){e.preventDefault();fit(!e.shiftKey).catch(sendError)}
+ if(e.key==='Home'&&ready){e.preventDefault();fit(!e.shiftKey).catch(viewWarning)}
 },true);
 addEventListener('contextmenu',e=>e.preventDefault());
 async function run(){
@@ -77,7 +104,7 @@ async function run(){
   return r.arrayBuffer()
  });
  file.catch(()=>{});
- AcDbDatabaseConverterManager.instance.register(AcDbFileType.DWG,new AcDbLibreDwgConverter({
+ AcDbDatabaseConverterManager.instance.register(AcDbFileType.DWG,new MemoryDwgConverter({
   convertByEntityType:false,useWorker:true,parserWorkerUrl:worker
  }));
  manager=AcApDocManager.createInstance({container:document.getElementById('view'),autoResize:true,
@@ -126,11 +153,13 @@ async function run(){
   }
  },160);
  status('Reading DWG…');
- const ok=await manager.openDocument('preview.dwg',await file,{mode:0,progressiveRendering:true,
-  openViewMode:'extents',textLoading:'blocking',convertInvisibleLayers:false,convertAllLayouts:false});
- if(!ok)throw Error('LibreDWG could not read this drawing.');
- const event=await scene;
- clearInterval(watch);
+ let event;
+ try{
+  const ok=await manager.openDocument('preview.dwg',await file,{mode:0,progressiveRendering:true,
+   openViewMode:'extents',textLoading:'blocking',convertInvisibleLayers:false,convertAllLayouts:false});
+  if(!ok)throw Error('LibreDWG could not read this drawing.');
+  event=await scene;
+ }finally{clearInterval(watch)}
  const v=manager.curView;
  const idle=await v.waitUntilIdle(12000);
  if(info().empty && info().layout!=='Model'){
@@ -142,13 +171,22 @@ async function run(){
  v.setNavigationEnabled(true);
  acapSetCommandLineVisible(false);
  applyCanvas();
+ const hiddenMasks=adjustFills(manager);
  await frame();await frame();
  const state=info();
  if(state.empty)throw Error('No visible drawing entities. Use the saved preview.');
+ if(idle)framed.add(manager.curDocument.database.currentSpaceId);
  lastFailures=state.failures;
  ready=true;
  inspect=inspection(manager,send);
+ navigate=navigation(manager,send,action=>{
+  inspect(action);
+  if(action==='fit'||action==='all')fit(action==='fit').catch(viewWarning);
+ },name=>{
+  inspect('layout');
+  return changeLayout(name).catch(viewWarning);
+ });
  cover.hidden=true;
- send('ready',{...state,savedLayout,partial:!!(v.sceneRenderFailureCount>0||event.partialGeometry||event.recoveredPartialContent||!idle||lastFailures)});
+ send('ready',{...state,hiddenMasks,savedLayout,partial:!!(v.sceneRenderFailureCount>0||event.partialGeometry||event.recoveredPartialContent||!idle||lastFailures)});
 }
 run().catch(sendError);
