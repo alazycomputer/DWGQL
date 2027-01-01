@@ -44,7 +44,7 @@ kbd,code{font:85% Consolas,monospace;color:#1f3755;background:#fdfefe;border:1px
 #swatches{gap:10px;margin:2px auto 7px}
 #swatches button{width:17px;height:17px;border:1px solid #98adc1;padding:0}
 #swatches button[aria-pressed=true],#swatches button:hover{outline:2px solid #68c5ff;outline-offset:2px}
-.viewport{position:relative;background:var(--bg);--bg:#211e30;--wall:#eff6ff;--furn:#6acdf9;--green:#6cdea8;--dim:#ebb260;--door:#df99fd;--grid:#7a82a9}
+.viewport{position:relative;background:var(--bg);--bg:#212830;--wall:#eff6ff;--furn:#6acdf9;--green:#6cdea8;--dim:#ebb260;--door:#df99fd;--grid:#7a82a9}
 .viewport.light{--wall:#243345;--furn:#126699;--green:#226d46;--dim:#8c4218;--door:#853dbc}
 #plan{display:block;width:100%;touch-action:none;cursor:grab;aspect-ratio:780/480}
 #plan:active{cursor:grabbing}
@@ -68,6 +68,23 @@ kbd,code{font:85% Consolas,monospace;color:#1f3755;background:#fdfefe;border:1px
 .caption{color:#536985;justify-content:space-between;font-size:12px;padding-top:15px}
 .caption span:first-child{font-size:11px;color:#285077}
 .caption i{display:inline-block;width:7px;height:7px;background:#018d76;border-radius:100%;margin-right:6px}
+.lead small a:hover{text-decoration:underline;text-underline-offset:4px}
+.tour{display:grid;grid-template-columns:minmax(0,34fr) minmax(0,62fr);gap:4%;align-items:center;padding:clamp(48px,5vw,86px) 0;border-bottom:1px solid var(--rule)}
+.tour h2{font-size:clamp(34px,3.35vw,50px);margin:12px 0}
+.views{margin-top:24px;border-bottom:1px solid var(--rule)}
+.views a{display:block;padding:12px 18px;border-top:1px solid var(--rule)}
+.views strong{display:block;font-weight:650}
+.views strong:after{content:"\2192";float:right;color:#7890aa}
+.views a:hover{background:#f7faff}
+.views a[aria-current]{color:var(--blue);background:#eef5ff;box-shadow:inset 3px 0 var(--blue)}
+.views a[aria-current] strong:after{color:inherit}
+.views a span,#shot-description{display:block;font-size:14px;line-height:1.5;color:var(--muted);margin-top:4px}
+#shot-description{display:none}
+#full{display:block}
+#shot{width:100%;height:auto;display:block;border-radius:9px;box-shadow:0 18px 42px -18px #102e575c,0 3px 10px #18375a1a}
+#full>div{display:flex;justify-content:space-between;align-items:center;color:var(--blue);font-size:14px;font-weight:600;margin-top:16px}
+#full:hover>div span+span{text-decoration:underline;text-underline-offset:4px}
+#shot-title{font:600 12px/1.4 Consolas,monospace;color:#405c7c;text-transform:uppercase;letter-spacing:.06em;white-space:pre}
 .overview{display:grid;grid-template-columns:repeat(3,1fr);padding:48px 0 56px}
 .overview article+article{border-left:1px solid var(--rule);padding-left:3vw}
 .overview article:not(:last-child){padding-right:3vw}
@@ -87,6 +104,12 @@ li:before{counter-increment:step;content:"0" counter(step);color:#87ceff;font-fa
 footer{gap:24px;padding:28px 0;font-size:14px}
 footer .brand{font-size:19px}
 @media(max-width:1020px){
+.tour{grid-template-columns:1fr;max-width:800px;gap:22px}
+.views{display:grid;grid-template-columns:repeat(4,1fr)}
+.views a{text-align:center;padding:12px 0;font-size:clamp(12px,3.35vw,16px)}
+.views a[aria-current]{box-shadow:inset 0 -3px var(--blue)}
+.views a span,.views strong:after{display:none}
+#shot-description{display:block;margin-top:12px;min-height:4.5em}
 .hero{grid-template-columns:1fr;gap:38px;max-width:800px}
 .lead p{max-width:58ch}
 h1{font-size:clamp(56px,8.5vw,72px)}
@@ -98,7 +121,9 @@ footer{flex-wrap:wrap}
 footer p{order:3;width:100%}
 }
 @media(max-width:560px){
-nav{gap:18px;font-size:14px;height:64px}.brand{font-size:19px}.brand img{width:34px}
+#shot-title{font-size:11px}
+#full>div{font-size:13px}
+nav{gap:3.1vw;font-size:14px;height:64px}.brand{font-size:19px}.brand img{width:34px}
 nav .source{padding:0;border:0}nav>a:nth-child(2){display:none}
 h1 br{display:block}.actions{margin-top:24px}.hero{padding:40px 0}
 .caption span+span{display:none}.toolbar{padding:2px 3px}.toolbar button,.palette{font-size:10px;padding:4px 6px}
@@ -108,7 +133,13 @@ h1 br{display:block}.actions{margin-top:24px}.hero{padding:40px 0}
 .zoom button{width:22px;height:22px}.zoom{top:4px;right:4px}
 #panel{font-size:11px;padding:5px 9px}
 }
-@media(max-width:360px){
+@media(max-width:380px){
+nav{font-size:12px;gap:10px}
+nav .brand{font-size:17px;gap:5px}
+nav .brand img{width:28px}
+nav .source span{display:none}
+.views a{font-size:11px}
+
 .toolbar button,.palette{padding-inline:4px}
 .palette{margin-left:1px}
 #swatches{gap:5px}

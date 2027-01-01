@@ -6,13 +6,13 @@
 <meta name="description" content="Preview DWG files in Windows File Explorer with DWGQL, an independent, open-source QuickLook plugin.">
 <title>DWGQL · DWG previews for QuickLook</title>
 <link rel="icon" href="dwgql.svg" type="image/svg+xml">
-<link rel="stylesheet" href="site.css">
-<script src="demo.js" defer></script>
+<link rel="stylesheet" href="site.css?v=060">
+<script src="demo.js?v=060" defer></script>
 </head>
 <body id="top">
 <header><nav class="wrap">
 <a href="#top" class="brand"><img width="42" height="42" src="dwgql.svg" alt="">DWGQL</a>
-<a href="#demo">Preview</a><a href="#install">Install</a>
+<a href="#demo">Demo</a><a href="#screenshots">Screenshots</a><a href="#install">Install</a>
 <a href="https://github.com/alazycomputer/DWGQL" class="source">GitHub <span aria-hidden="true">↗</span></a>
 </nav></header>
 <main>
@@ -23,9 +23,9 @@
 <h1>DWG files <br>at a <em>glance.</em></h1>
 <p>Select a drawing in File Explorer and press <kbd>Space</kbd> to look inside. Check layers, switch layouts and measure distances without opening your CAD editor.</p>
 <div class="actions">
-<a class="download" href="#install"><svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v13m-5-5 5 5 5-5M3 15v6h18v-6"/></svg>Download DWGQL</a><a href="#demo">Try the demo ↓</a>
+<a class="download" href="#install"><svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v13m-5-5 5 5 5-5M3 15v6h18v-6"/></svg>Download DWGQL</a><a href="#screenshots">See screenshots ↓</a>
 </div>
-<small>v0.4.0 &nbsp; / &nbsp; .qlplugin &nbsp; / &nbsp; Open source</small>
+<small><a href="https://github.com/alazycomputer/DWGQL/releases/tag/v0.6.0">v0.6.0 release notes ↗</a> &nbsp; / &nbsp; Open source</small>
 </div>
 <div id="demo">
 <div class="window" role="region" aria-label="Interactive drawing example">
@@ -34,7 +34,7 @@
 <button id="fit" title="Reset view"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/><path class="accent" d="M8 8h8v8H8z"/></svg>Zoom Fit</button>
 <button id="layers" aria-expanded="false" aria-controls="panel"><svg viewBox="0 0 24 24"><path d="m2 12 10 5 10-5M2 17l10 5 10-5"/><path class="accent" d="m2 7 10-5 10 5-10 5z"/></svg>Layers</button>
 <button id="measure" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M2 16 16 2M8 22 22 8M5 19 19 5"/><path stroke="#ffd382" d="M5 13v6h6m8-8V5h-6"/></svg>Distance</button>
-<div class="palette"><div id="swatches" role="group" aria-label="Canvas color"></div><span id="tone">Deep</span></div>
+<div class="palette"><div id="swatches" role="group" aria-label="Canvas color"></div><span id="tone">Drafting</span></div>
 </div>
 <div class="viewport">
 <svg id="plan" viewBox="0 0 780 480" aria-label="Vector plan of a garden house" role="img"></svg>
@@ -48,21 +48,41 @@
 </div>
 </section>
 </div>
-<section class="wrap overview" aria-label="Preview features">
-<article><h2><span>01</span> Local rendering</h2><p>See the saved thumbnail while MLightCAD and LibreDWG read the drawing on your PC.</p></article>
-<article><h2><span>02</span> Drawing inspection</h2><p>Find a layer, hide clutter or check an approximate distance in drawing units. Your DWG stays unchanged.</p></article>
-<article><h2><span>03</span> Side by side</h2><p>Already have the supported CADImport plugin? Compare its snapshot with the interactive drawing on the same layout.</p></article>
+<section class="tour wrap" id="screenshots" aria-labelledby="tour-title">
+<div class="tour-copy">
+<div class="eyebrow"><i></i> New in v0.6.0</div>
+<h2 id="tour-title">Inside QuickLook</h2>
+<p>See the Garden House plan in the Windows plugin. Choose a view to explore the tools.</p>
+<div class="views" role="group" aria-label="Choose a screenshot">
+<a href="screenshots/workspace.png" aria-current="true" data-alt="The Garden House plan in QuickLook with the Home ribbon and command line"><strong>Workspace</strong><span>Switch between Home, View, Inspect and Drawing. Type <kbd>DI</kbd> for distance or <kbd>ZE</kbd> for zoom extents.</span></a>
+<a href="screenshots/layers.png" data-alt="The Inspect ribbon and Layers palette with visibility controls for the seven sample layers"><strong>Layers</strong><span>Search by name, filter hidden layers or isolate a single layer. Restore brings back the original visibility.</span></a>
+<a href="screenshots/grid.png" data-alt="The View ribbon and a grid aligned with the Garden House floor plan"><strong>Navigation</strong><span>Toggle the grid with <kbd>F7</kbd> or return to a previous view with <kbd>ZP</kbd>. Each layout remembers its pan and zoom.</span></a>
+<a href="screenshots/compare.png" data-alt="The plan rendered by MLightCAD and CADImport side by side on the Deep background"><strong>Compare</strong><span>Check the interactive view against a snapshot of the same layout. Requires the separately installed CADImport plugin.</span></a>
+</div>
+</div>
+<div class="capture">
+<a id="full" href="screenshots/workspace.png" target="_blank" rel="noopener">
+<img id="shot" src="screenshots/workspace.png" width="1122" height="794" loading="lazy" alt="The Garden House plan in QuickLook with the Home ribbon and command line">
+<div><span id="shot-title" aria-live="polite">01 / 04 &nbsp; Workspace</span><span>Full size ↗</span></div>
+</a>
+<p id="shot-description"></p>
+</div>
+</section>
+<section class="wrap overview" aria-label="Rendering improvements">
+<article><h2><span>01</span> Rotated viewports</h2><p>Paper layouts now use the saved viewport rotation so elevations and details appear in the right place.</p></article>
+<article><h2><span>02</span> Clearer linework</h2><p>DWGQL can hide dedicated white mask layers that cover furniture details. Use Layers → Restore to see the original fills.</p></article>
+<article><h2><span>03</span> Larger drawings</h2><p>DWGQL processes blocks in batches to reduce memory use. For files over 16 MiB, select Load drawing to start the interactive view.</p></article>
 </section>
 <section class="setup" id="install"><div class="wrap">
 <div><div class="eyebrow"><i></i> Setup</div><h2>Install DWGQL</h2>
 <p>For Windows 10 and 11. Get QuickLook from the <a href="https://apps.microsoft.com/detail/9nv4bs3l1h4s">Microsoft Store</a> or <a href="https://github.com/QL-Win/QuickLook/releases/latest">GitHub</a>. DWGQL also requires .NET Framework 4.8 and <a href="https://developer.microsoft.com/microsoft-edge/webview2/">Microsoft Edge WebView2 Runtime</a>.</p>
-<a class="download" href="https://github.com/alazycomputer/DWGQL/releases/download/v0.4.0/QuickLook.Plugin.DWGQL_v0.4.0.qlplugin">Download .qlplugin ↓</a></div>
+<a class="download" href="https://github.com/alazycomputer/DWGQL/releases/download/v0.6.0/QuickLook.Plugin.DWGQL_v0.6.0.qlplugin">Download v0.6.0 · .qlplugin ↓</a></div>
 <ol>
 <li>Start QuickLook. In File Explorer, select the downloaded <b>.qlplugin</b> file and press <kbd>Space</kbd>.</li>
-<li>Choose <b>Install</b>, then quit and restart QuickLook.</li>
+<li>Choose <b>Install</b>, then quit and restart QuickLook to finish installing or upgrading.</li>
 <li>Select a <b>.dwg</b> file and press <kbd>Space</kbd> to preview it. Use the wheel to zoom and the middle mouse button to pan.</li>
 </ol></div></section>
-<div class="wrap notes"><h2>Before you preview</h2><p>Drawings over 16 MiB require manual loading. Above 64 MiB only the saved preview is attempted. MLightCAD skips external references. CADImport can open linked files, so use it only with trusted drawings. Check dimensions and plotting against the original in your CAD editor.</p></div>
+<div class="wrap notes"><h2>Before you preview</h2><p>For drawings above 64 MiB, DWGQL only looks for a saved thumbnail. MLightCAD skips external references. CADImport can open linked files, so use it only with trusted drawings. Check dimensions and plotting against the original in your CAD editor.</p></div>
 </main>
 <footer class="wrap"><a class="brand" href="#top"><img width="32" height="32" src="dwgql.svg" alt="">DWGQL</a><p>Independent QuickLook plugin. Unaffiliated with Autodesk.</p><a href="https://github.com/alazycomputer/DWGQL/issues">Report an issue ↗</a></footer>
 </body></html>

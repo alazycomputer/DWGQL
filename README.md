@@ -8,7 +8,7 @@ Preview a DWG in Windows File Explorer with **Space**. DWGQL adds a read-only dr
 
 ## Work from another computer
 
-The source on `main` includes the 0.6.0 viewer, the WPF host, the CADImport adapter, the website and tests. Releases may lag behind the source.
+The source on `main` includes the 0.6.0 viewer, the WPF host, the CADImport adapter, the website and tests. [View the v0.6.0 screenshots](https://alazycomputer.github.io/DWGQL/#screenshots).
 
 Open `alazycomputer/DWGQL` in a GitHub-connected Codex environment, or clone it locally. [AGENTS.md](AGENTS.md) maps the source and verification steps. No previous PC, sibling repository, local drawing or AutoCAD installation is needed for development.
 

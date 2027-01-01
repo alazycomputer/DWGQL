@@ -3,7 +3,7 @@
 const $=id=>document.getElementById(id);
 const plan=$('plan');
 const vb=plan.parentElement;
-const colors={White:'ffffff',Cream:'fffff5',Deep:'211e30',Grey:'c8c8c8','OLED Black':'000000'};
+const colors={White:'ffffff',Cream:'fffff5',Deep:'211e30',Grey:'c8c8c8','OLED Black':'000000',Drafting:'212830'};
 Object.entries(colors).forEach(([name,hex])=>{
  const b=document.createElement('button');
  b.title=name;b.setAttribute('aria-label',name);b.style.background='#'+hex;
@@ -14,7 +14,7 @@ Object.entries(colors).forEach(([name,hex])=>{
  };
  $('swatches').append(b);
 });
-$('swatches').children[2].click();
+$('swatches').lastElementChild.click();
 function repeat(n,f){return Array.from({length:n},(_,i)=>f(i)).join('')}
 const path=(d,s='')=>'<path d="'+d+'" '+s+'/>';
 const rect=(x,y,w,h,r=0)=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+r+'"/>';
@@ -128,3 +128,21 @@ plan.onpointermove=e=>{
 plan.onlostpointercapture=()=>pan=null;
 plan.ondblclick=()=>{if(!measuring)fit()};
 document.addEventListener('keydown',e=>{if(e.key==='Escape')panel(false)});
+
+// Only this collection uses screenshots. The SVG above stays interactive.
+const shots=Array.from(document.querySelectorAll('.views a'));
+function showShot(link){
+ for(const other of shots)other.removeAttribute('aria-current');
+ link.setAttribute('aria-current','true');
+ $('full').href=link.href;
+ $('shot').alt=link.dataset.alt;
+ $('shot').src=link.href;
+ $('shot-title').textContent='0'+(shots.indexOf(link)+1)+' / 0'+shots.length+'   '+link.querySelector('strong').textContent;
+ $('shot-description').replaceChildren(link.querySelector('span').cloneNode(true));
+}
+shots.forEach(link=>link.addEventListener('click',event=>{
+ if(event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
+ event.preventDefault();
+ showShot(link);
+}));
+showShot(shots[0]);
