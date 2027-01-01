@@ -149,6 +149,10 @@ nav .source span{display:none}
 .lead small{font-size:10px}
 }
 
+.setup .update-note{display:block;padding:22px 0 30px;border-top:1px solid #354961}
+.update-note p{max-width:100ch;margin:0;font-size:15px}
+.update-note strong{color:white}
+.update-note b{color:#9ce5c8}
 .source-links{display:flex;gap:6px 22px;flex-wrap:wrap;margin-top:18px;font-size:14px;color:#a7d6ff}
 .source-links a:hover{color:white}
 .source-links a,.notes a{text-decoration:underline;text-underline-offset:4px}

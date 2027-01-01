@@ -266,6 +266,7 @@ namespace QuickLook.Plugin.DWGQL
                 hint.Visibility=hasCad?Visibility.Visible:Visibility.Collapsed;
                 metrics.Text=(drawing.Length/1048576.0).ToString("0.00")+" MiB    /    READ ONLY";
                 engineBar.Visibility=Visibility.Visible;
+                CheckForRelease();
                 if(drawing.Length>Drawing.AutomaticLimit){Reset("Large drawing · "+(drawing.Length/1048576.0).ToString("0.0")+" MiB. Load on demand.");return;}
                 Start();
             }

@@ -67,6 +67,9 @@ namespace QuickLook.Plugin.DWGQL
                     Disc(dark,12,12,9);
                 }
                 switch(name){
+                    case "release":
+                        Line(blue,"M4 11V27H21 M13 5H27V19 M26 6L12 20",3);
+                        break;
                     case "fit":
                         Line(silver,"M2 10V3H10 M22 3H30V10 M30 22V29H22 M10 29H2V22");
                         Fill(slate,"M6 9H26V23H6Z");

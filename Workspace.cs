@@ -68,6 +68,61 @@ namespace QuickLook.Plugin.DWGQL
             p.Children.Add(new Border{Height=19,Background=ColorBrush("#303945"),Child=title});
             return new Border{Child=p,BorderThickness=new Thickness(0,0,1,0),BorderBrush=ColorBrush("#202936")};
         }
+        private Button releaseButton;
+        private readonly TextBlock installedVersion=Label("v"+ReleaseCheck.Installed,11.5,"#97DBFF");
+        private readonly TextBlock releaseText=Label("GitHub",12,"#D7E3F0");
+        private bool hasUpdate;
+
+        private void AddReleaseButton(DockPanel title)
+        {
+            releaseButton=Tool("","View releases on GitHub",(s,e)=>{
+                try{
+                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
+                        ReleaseCheck.Releases){UseShellExecute=true});
+                }catch(Exception){Status("Could not open GitHub. Visit github.com/alazycomputer/DWGQL/releases/latest",true);}
+            });
+            releaseButton.Height=23;
+            releaseButton.MinWidth=0;
+            releaseButton.Padding=new Thickness(6,0,6,0);
+            releaseButton.Margin=new Thickness(5,0,0,0);
+            releaseButton.MouseLeave+=(s,e)=>ColorReleaseButton();
+            releaseButton.Content=Row(installedVersion,releaseText,Symbol("release",15));
+            installedVersion.Margin=new Thickness(0,0,6,0);
+            releaseText.Margin=new Thickness(0,0,4,0);
+            releaseText.FontWeight=FontWeights.SemiBold;
+            title.Children.Add(releaseButton);
+            ShowRelease(null);
+        }
+        private void ColorReleaseButton()
+        {
+            releaseButton.Background=ColorBrush(hasUpdate?"#155B46":"#313E4E");
+        }
+        private void SizeReleaseButton()
+        {
+            // Leave the engine selector and the four ribbon tabs accessible.
+            var available=ActualWidth-(ActualWidth<635?215:300)-(ActualWidth>=512?290:65);
+            releaseText.Visibility=available>=(hasUpdate?245:150)?Visibility.Visible:Visibility.Collapsed;
+            installedVersion.Visibility=available>=87?Visibility.Visible:Visibility.Collapsed;
+            releaseButton.Visibility=available>=35?Visibility.Visible:Visibility.Collapsed;
+        }
+        private void ShowRelease(Version latest)
+        {
+            hasUpdate=latest!=null && latest>ReleaseCheck.Installed;
+            releaseText.Text=hasUpdate?"Plugin update available":"GitHub";
+            installedVersion.Foreground=ColorBrush(hasUpdate?"#BCFFE0":"#97DBFF");
+            string message=hasUpdate?"Plugin update available · v"+latest:
+                latest==null?"View the latest release":"No newer stable release";
+            string tip="DWGQL v"+ReleaseCheck.Installed+" · "+message+" · Open GitHub";
+            releaseButton.ToolTip=tip;
+            AutomationProperties.SetName(releaseButton,tip);
+            ColorReleaseButton();
+            SizeReleaseButton();
+        }
+        private async void CheckForRelease()
+        {
+            var latest=await ReleaseCheck.Latest();
+            if(!disposed)ShowRelease(latest);
+        }
         private void BuildHeader(DockPanel modes)
         {
             System.Windows.Documents.TextElement.SetFontFamily(this,new FontFamily("Segoe UI"));
@@ -90,6 +145,7 @@ namespace QuickLook.Plugin.DWGQL
             foreach(var docked in new UIElement[]{minimize,focus,Divider(),engine,modeLabel}){
                 DockPanel.SetDock(docked,Dock.Right);title.Children.Add(docked);
             }
+            AddReleaseButton(title);
             minimize.Margin=new Thickness(1,0,6,0);
             engine.FontSize=12;
             modeLabel.Margin=new Thickness(0,0,9,0);
@@ -148,6 +204,7 @@ namespace QuickLook.Plugin.DWGQL
             };
             SizeChanged+=(s,e)=>{
                 engine.FontSize=ActualWidth<680?11:12;
+                SizeReleaseButton();
                 identity.Visibility=ActualWidth<635?Visibility.Collapsed:Visibility.Visible;
                 engine.Visibility=hasCad&&ActualWidth>=512?Visibility.Visible:Visibility.Collapsed;
                 modeLabel.Visibility=!engine.IsVisible&&ActualWidth>=630?Visibility.Visible:Visibility.Collapsed;

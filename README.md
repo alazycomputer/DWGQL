@@ -8,7 +8,7 @@ Preview a DWG in Windows File Explorer with **Space**. DWGQL adds a read-only dr
 
 ## Work from another computer
 
-[DWGQL v0.7.0](https://github.com/alazycomputer/DWGQL/releases/download/v0.7.0/DWGQL-source-v0.7.0.zip) includes the viewer, the WPF host, the CADImport adapter, the website and tests. [View the v0.7.0 screenshots](https://alazycomputer.github.io/DWGQL/#screenshots).
+[DWGQL v0.7.1](https://github.com/alazycomputer/DWGQL/releases/download/v0.7.1/DWGQL-source-v0.7.1.zip) includes the viewer, the WPF host, the CADImport adapter, the website and tests. [View the v0.7.1 screenshots](https://alazycomputer.github.io/DWGQL/#screenshots).
 
 Open `alazycomputer/DWGQL` in a GitHub-connected Codex environment, or clone it locally. [AGENTS.md](AGENTS.md) maps the source and verification steps. No previous PC, sibling repository, local drawing or AutoCAD installation is needed for development.
 
@@ -26,6 +26,12 @@ Use Node.js 24. If Codex has already checked out the repository, start at the np
 1. Install QuickLook for Windows. DWGQL requires .NET Framework 4.8 and the [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/).
 2. Download the `.qlplugin` from Releases. With QuickLook running, select the package in Explorer, press **Space**, choose **Install**, then restart QuickLook.
 3. Select a local `.dwg` file and press **Space**. DWGQL registers for DWG only, at priority 30. The blue and mint D mark identifies this preview.
+
+## Version and updates
+
+The button beside **Drawing** shows the installed version. Select it to open the latest DWGQL release on GitHub. When a newer stable version is available, the button turns green and reads **Plugin update available**. In narrow previews, hover over the compact button for details. Download and install the new package using the steps above.
+
+On opening a preview, the Windows host checks the public GitHub releases API in the background. It shares the result between previews for one hour per QuickLook session, or 15 minutes after a failed check. The request carries no drawing data, filenames or paths. Offline previews work normally. Set the environment variable `DWGQL_DISABLE_UPDATE_CHECK=1` and restart QuickLook to disable automatic checks.
 
 ## Inspect a drawing
 

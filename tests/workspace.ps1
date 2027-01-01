@@ -5,7 +5,7 @@ param(
     [string]$Package
 )
 $ErrorActionPreference='Stop'
-if(!$Package){$Package=Join-Path $PSScriptRoot '..\dist\QuickLook.Plugin.DWGQL_v0.7.0.qlplugin'}
+if(!$Package){$Package=Join-Path $PSScriptRoot '..\dist\QuickLook.Plugin.DWGQL_v0.7.1.qlplugin'}
 Add-Type -AssemblyName PresentationFramework,PresentationCore,WindowsBase,System.Web.Extensions,System.IO.Compression.FileSystem
 $out=[IO.Directory]::CreateDirectory((Join-Path $PSScriptRoot 'out')).FullName
 $qa=Join-Path $out ('workspace-'+[guid]::NewGuid().ToString('N'))
@@ -66,6 +66,33 @@ try {
     Wait-Preview {(Get-PreviewField ready)} 'Initial render' 70
     $web=Get-PreviewField web
     1..5 | ForEach-Object {Invoke-PreviewPump}
+    $checks=$asm.GetType('QuickLook.Plugin.DWGQL.ReleaseCheck',$true)
+    $flags=[Reflection.BindingFlags]'Static,NonPublic'
+    $parse=$checks.GetMethod('Parse',$flags)
+    $latest=$checks.GetMethod('Latest',$flags)
+    $lookup=$latest.Invoke($null,@())
+    Wait-Preview {$lookup.IsCompleted} 'Release lookup' 12
+    Invoke-PreviewPump
+    $show=$type.GetMethod('ShowRelease',[Reflection.BindingFlags]'Instance,NonPublic')
+    $installed=$asm.GetName().Version.ToString(3)
+    $label=Get-PreviewField releaseText
+    $btn=Get-PreviewField releaseButton
+    if((Get-PreviewField installedVersion).Text -ne "v$installed"){throw 'Installed version label incorrect'}
+    foreach($bad in @('{"tag_name":"v9.0.0","draft":true,"prerelease":false}','{"tag_name":"v9.0.0","draft":false,"prerelease":true}','{"tag_name":"v9.0.0-rc.1","draft":false,"prerelease":false}','{"tag_name":"v2.0.0"}','invalid')){
+        if($null -ne $parse.Invoke($null,@($bad))){throw 'Invalid or unpublished release accepted'}
+    }
+    $future='v'+([version]$installed).Major+'.'+(([version]$installed).Minor+10)+'.0'
+    foreach($tag in @("v$installed",'v0.1.0','v0.10.0',$future)){
+        $candidate=$parse.Invoke($null,@(('{"tag_name":"'+$tag+'","draft":false,"prerelease":false}')))
+        if(!$candidate){throw "Release parsing failed for $tag"}
+        [void]$show.Invoke($preview,@($candidate))
+        Invoke-PreviewPump
+        $want=if($candidate -gt [version]$installed){'Plugin update available'}else{'GitHub'}
+        if($label.Text -ne $want -or !$btn.IsVisible -or !$label.IsVisible){throw "Incorrect button for $tag"}
+    }
+    [void]$show.Invoke($preview,@($null))
+    if($label.Text -ne 'GitHub' -or $btn.ToolTip -match 'No newer'){throw 'Offline state incorrect'}
+    Write-Output "PASS installed v$installed, stale, equal, newer, malformed, draft, prerelease and offline states"
     $bitmap=[Windows.Media.Imaging.RenderTargetBitmap]::new([int]$preview.ActualWidth,[int]$preview.ActualHeight,96,96,[Windows.Media.PixelFormats]::Pbgra32)
     $bitmap.Render($preview)
     $stream=[IO.File]::Create((Join-Path $out 'ribbon-check.png'))
